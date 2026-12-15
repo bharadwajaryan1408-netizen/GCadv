@@ -1,0 +1,266 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Public Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --surface: #F4F8FF;
+  --surface-2: #EAF2FF;
+  --border: #D9E3F2;
+  --text: #1E293B;
+  --text-muted: #475569;
+  --blue-text: #1D4ED8;
+  --blue-fill: #1D4ED8;
+  --on-blue: #FFFFFF;
+  --green-text: #15803D;
+  --green-fill: #15803D;
+  --on-green: #FFFFFF;
+  --blue-tint: #EAF2FF;
+  --green-tint: #E8F8EE;
+  --amber: #B45309;
+  --amber-tint: #FEF3C7;
+  --danger: #DC2626;
+  --danger-tint: #FEE2E2;
+  --focus-ring: #1D4ED8;
+  --skeleton: #E2E8F0;
+  --skeleton-highlight: #F4F8FF;
+  --chart-grid: #D9E3F2;
+  --hero-gradient-from: #0B1B3A;
+  --hero-gradient-via: #1E3A8A;
+  --hero-gradient-to: #15803D;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0B1220;
+  --surface: #111A2E;
+  --surface-2: #17223B;
+  --border: #24324F;
+  --text: #E6EDF7;
+  --text-muted: #9FB0CC;
+  --blue-text: #60A5FA;
+  --blue-fill: #2563EB;
+  --on-blue: #FFFFFF;
+  --green-text: #4ADE80;
+  --green-fill: #22C55E;
+  --on-green: #052E16;
+  --blue-tint: rgba(59, 130, 246, 0.15);
+  --green-tint: rgba(34, 197, 94, 0.15);
+  --amber: #FBBF24;
+  --amber-tint: rgba(251, 191, 36, 0.15);
+  --danger: #F87171;
+  --danger-tint: rgba(248, 113, 113, 0.15);
+  --focus-ring: #60A5FA;
+  --skeleton: #17223B;
+  --skeleton-highlight: #24324F;
+  --chart-grid: #24324F;
+  --hero-gradient-from: #111A2E;
+  --hero-gradient-via: #17223B;
+  --hero-gradient-to: #052E16;
+}
+
+/* Invoices, receipts, emails, and printable documents always stay light */
+.always-light {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --surface: #F4F8FF;
+  --surface-2: #EAF2FF;
+  --border: #D9E3F2;
+  --text: #1E293B;
+  --text-muted: #475569;
+  --blue-text: #1D4ED8;
+  --blue-fill: #1D4ED8;
+  --on-blue: #FFFFFF;
+  --green-text: #15803D;
+  --green-fill: #15803D;
+  --on-green: #FFFFFF;
+  --blue-tint: #EAF2FF;
+  --green-tint: #E8F8EE;
+  --amber: #B45309;
+  --amber-tint: #FEF3C7;
+  --danger: #DC2626;
+  --danger-tint: #FEE2E2;
+  --focus-ring: #1D4ED8;
+  --skeleton: #E2E8F0;
+  --skeleton-highlight: #F4F8FF;
+  --chart-grid: #D9E3F2;
+  background-color: #FFFFFF;
+  color: #1E293B;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    color: var(--text);
+    background-color: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    color: var(--text);
+    background-color: var(--bg);
+    border-color: var(--border);
+  }
+
+  select option {
+    background-color: var(--surface);
+    color: var(--text);
+  }
+
+  .always-light select option {
+    background-color: #FFFFFF;
+    color: #1E293B;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+    opacity: 0.78;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    background-color: var(--surface-2);
+    color: var(--text-muted);
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: 0 0 0px 1000px var(--surface) inset;
+    box-shadow: 0 0 0px 1000px var(--surface) inset;
+    caret-color: var(--text);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="radio"]:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Smooth 200ms theme transition added only after initial paint */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-ready body,
+  html.theme-ready header,
+  html.theme-ready nav,
+  html.theme-ready aside,
+  html.theme-ready main,
+  html.theme-ready footer,
+  html.theme-ready section,
+  html.theme-ready article,
+  html.theme-ready div,
+  html.theme-ready button,
+  html.theme-ready a,
+  html.theme-ready input,
+  html.theme-ready select,
+  html.theme-ready textarea,
+  html.theme-ready span,
+  html.theme-ready p,
+  html.theme-ready h1,
+  html.theme-ready h2,
+  html.theme-ready h3,
+  html.theme-ready h4,
+  html.theme-ready table,
+  html.theme-ready th,
+  html.theme-ready td,
+  html.theme-ready label {
+    transition-property: background-color, border-color, color;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* In dark mode, show elevation with lighter surfaces + thin borders instead of heavy shadows */
+[data-theme="dark"] .shadow-sm,
+[data-theme="dark"] .shadow,
+[data-theme="dark"] .shadow-md,
+[data-theme="dark"] .shadow-lg,
+[data-theme="dark"] .shadow-xl {
+  --tw-shadow: 0 0 0 0 transparent;
+  box-shadow: none;
+}
+
+[data-theme="dark"] .always-light .shadow-sm {
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+}
+
+/* Slightly lower photographic image brightness in dark mode */
+[data-theme="dark"] img:not(.always-light img):not([data-no-dim="true"]) {
+  filter: brightness(0.88) contrast(1.03);
+}
+
+.theme-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--skeleton) 25%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton) 75%
+  );
+  background-size: 200% 100%;
+  animation: theme-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes theme-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg: #FFFFFF;
+    --surface: #F4F8FF;
+    --surface-2: #EAF2FF;
+    --border: #D9E3F2;
+    --text: #1E293B;
+    --text-muted: #475569;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

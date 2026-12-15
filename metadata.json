@@ -1,0 +1,8 @@
+{
+  "name": "TradeGrid",
+  "description": "Blue and grey collar hiring platform with instant digital resumes, verified badges, application tracking, direct messaging, ratings, and a 30-day free replacement guarantee.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

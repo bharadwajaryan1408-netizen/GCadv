@@ -1,0 +1,1916 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Core user role and non-PII account record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["candidate", "employer"]
+        },
+        "themePref": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record containing email, phone, and street address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "streetAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "phone", "streetAddress", "updatedAt"]
+    },
+    "DigitalResume": {
+      "title": "DigitalResume",
+      "description": "Instant digital resume created during candidate registration for blue and grey collar roles.",
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140
+        },
+        "collarType": {
+          "type": "string",
+          "enum": ["blue", "grey"]
+        },
+        "primaryTrade": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "experienceYears": {
+          "type": "number"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "expectedWage": {
+          "type": "number"
+        },
+        "wagePeriod": {
+          "type": "string",
+          "enum": ["hourly", "monthly"]
+        },
+        "shiftPreference": {
+          "type": "string",
+          "enum": ["day", "night", "rotational", "flexible"]
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["immediate", "15_days", "30_days"]
+        },
+        "educationLevel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "skills": {
+          "type": "array"
+        },
+        "certifications": {
+          "type": "array"
+        },
+        "languages": {
+          "type": "array"
+        },
+        "workHistorySummary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "verifiedBadge": {
+          "type": "string",
+          "enum": ["unverified", "pending", "verified"]
+        },
+        "verificationNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "ratingAvg": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "candidateId",
+        "resumeCode",
+        "fullName",
+        "headline",
+        "collarType",
+        "primaryTrade",
+        "experienceYears",
+        "city",
+        "state",
+        "expectedWage",
+        "wagePeriod",
+        "shiftPreference",
+        "availability",
+        "educationLevel",
+        "skills",
+        "certifications",
+        "languages",
+        "workHistorySummary",
+        "verifiedBadge",
+        "ratingAvg",
+        "reviewCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployerProfile": {
+      "title": "EmployerProfile",
+      "description": "Employer company profile and verification/replacement guarantee status.",
+      "type": "object",
+      "properties": {
+        "employerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "industry": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "companySize": {
+          "type": "string",
+          "enum": ["1-20", "21-100", "101-500", "500+"]
+        },
+        "about": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 800
+        },
+        "verifiedEmployer": {
+          "type": "boolean"
+        },
+        "replacementGuaranteeEnrolled": {
+          "type": "boolean"
+        },
+        "ratingAvg": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employerId",
+        "companyName",
+        "industry",
+        "city",
+        "state",
+        "companySize",
+        "about",
+        "verifiedEmployer",
+        "replacementGuaranteeEnrolled",
+        "ratingAvg",
+        "reviewCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobPost": {
+      "title": "JobPost",
+      "description": "Blue or grey collar job posting created by an employer.",
+      "type": "object",
+      "properties": {
+        "employerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "employerVerified": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "collarType": {
+          "type": "string",
+          "enum": ["blue", "grey"]
+        },
+        "tradeCategory": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "wageAmount": {
+          "type": "number"
+        },
+        "wagePeriod": {
+          "type": "string",
+          "enum": ["hourly", "monthly"]
+        },
+        "shiftType": {
+          "type": "string",
+          "enum": ["day", "night", "rotational"]
+        },
+        "openingsCount": {
+          "type": "number"
+        },
+        "experienceRequired": {
+          "type": "number"
+        },
+        "requiredSkills": {
+          "type": "array"
+        },
+        "benefits": {
+          "type": "array"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "replacementCovered": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "open", "paused", "closed"]
+        },
+        "applicantCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employerId",
+        "companyName",
+        "employerVerified",
+        "title",
+        "collarType",
+        "tradeCategory",
+        "city",
+        "state",
+        "wageAmount",
+        "wagePeriod",
+        "shiftType",
+        "openingsCount",
+        "experienceRequired",
+        "requiredSkills",
+        "benefits",
+        "description",
+        "replacementCovered",
+        "status",
+        "applicantCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Candidate application to a job posting with pipeline tracking.",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "employerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "candidateTrade": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "candidateVerified": {
+          "type": "boolean"
+        },
+        "coverNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["applied", "shortlisted", "interview", "hired", "rejected", "replacement_requested", "replaced"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "jobId",
+        "jobTitle",
+        "employerId",
+        "companyName",
+        "candidateId",
+        "candidateName",
+        "candidateTrade",
+        "candidateVerified",
+        "coverNote",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MessageThread": {
+      "title": "MessageThread",
+      "description": "Direct messaging thread between one employer and one candidate.",
+      "type": "object",
+      "properties": {
+        "employerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "candidateName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "lastMessage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lastSenderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employerId",
+        "candidateId",
+        "employerName",
+        "candidateName",
+        "jobId",
+        "jobTitle",
+        "lastMessage",
+        "lastSenderId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a direct messaging thread.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["candidate", "employer", "admin"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["senderId", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "TrustReview": {
+      "title": "TrustReview",
+      "description": "Verified rating and review submitted after hiring interaction.",
+      "type": "object",
+      "properties": {
+        "applicationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "reviewerRole": {
+          "type": "string",
+          "enum": ["candidate", "employer"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetRole": {
+          "type": "string",
+          "enum": ["candidate", "employer"]
+        },
+        "targetName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "rating": {
+          "type": "number"
+        },
+        "punctualityRating": {
+          "type": "number"
+        },
+        "skillOrWorkplaceRating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "verifiedHire": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "applicationId",
+        "reviewerId",
+        "reviewerName",
+        "reviewerRole",
+        "targetId",
+        "targetRole",
+        "targetName",
+        "rating",
+        "punctualityRating",
+        "skillOrWorkplaceRating",
+        "comment",
+        "verifiedHire",
+        "createdAt"
+      ]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Credential or business verification submission reviewed by administrators.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "userRole": {
+          "type": "string",
+          "enum": ["candidate", "employer"]
+        },
+        "verificationType": {
+          "type": "string",
+          "enum": ["id_kyc", "trade_certificate", "background_check", "company_gst"]
+        },
+        "documentReference": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "issuingAuthority": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminRemark": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "userRole",
+        "verificationType",
+        "documentReference",
+        "issuingAuthority",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReplacementClaim": {
+      "title": "ReplacementClaim",
+      "description": "Free-of-cost 30-day worker replacement guarantee claim filed by an employer.",
+      "type": "object",
+      "properties": {
+        "applicationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "employerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "originalCandidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "originalCandidateName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["no_show", "early_attrition", "skill_mismatch", "safety_compliance"]
+        },
+        "details": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "replacementFee": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "reviewing", "matched", "fulfilled", "declined"]
+        },
+        "replacementCandidateName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "applicationId",
+        "jobId",
+        "jobTitle",
+        "employerId",
+        "companyName",
+        "originalCandidateId",
+        "originalCandidateName",
+        "reason",
+        "details",
+        "replacementFee",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "adminRole": {
+          "type": "string",
+          "enum": ["super_admin", "support_agent", "finance"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Support ticket with SLA tracking, priority, assignment, and lifecycle status.",
+      "type": "object",
+      "properties": {
+        "ticketCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "raisedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "raisedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "userType": {
+          "type": "string",
+          "enum": ["candidate", "employer"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["account_kyc", "job_post", "replacement", "billing", "technical", "safety"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["urgent", "high", "medium", "low"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "waiting_on_user", "resolved"]
+        },
+        "assigneeUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assigneeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "slaHours": {
+          "type": "number"
+        },
+        "slaDueAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "escalated": {
+          "type": "boolean"
+        },
+        "mergedIntoTicketId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "firstRespondedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ticketCode",
+        "subject",
+        "description",
+        "userId",
+        "raisedByName",
+        "raisedByEmail",
+        "userType",
+        "category",
+        "priority",
+        "status",
+        "assigneeUid",
+        "assigneeName",
+        "slaHours",
+        "slaDueAt",
+        "escalated",
+        "mergedIntoTicketId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TicketMessage": {
+      "title": "TicketMessage",
+      "description": "Public reply or internal support note inside a support ticket.",
+      "type": "object",
+      "properties": {
+        "ticketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["admin", "candidate", "employer"]
+        },
+        "isInternal": {
+          "type": "boolean"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ticketId", "senderId", "senderName", "senderRole", "isInternal", "body", "createdAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Employer hiring plan tier and quota configuration.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "targetAudience": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "quarterly", "annual", "one_time"]
+        },
+        "priceInr": {
+          "type": "number"
+        },
+        "jobPostLimit": {
+          "type": "number"
+        },
+        "featuredBoosts": {
+          "type": "number"
+        },
+        "replacementDays": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "subscriberCount": {
+          "type": "number"
+        },
+        "revenueModel": {
+          "type": "string",
+          "enum": ["bundle", "pay_per_cv", "hiring_support"]
+        },
+        "cvUnlocksLimit": {
+          "type": "number"
+        },
+        "validityDays": {
+          "type": "number"
+        },
+        "assuranceAddonInr": {
+          "type": "number"
+        },
+        "customForEmployerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "code",
+        "targetAudience",
+        "billingCycle",
+        "priceInr",
+        "jobPostLimit",
+        "featuredBoosts",
+        "replacementDays",
+        "active",
+        "subscriberCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CouponCode": {
+      "title": "CouponCode",
+      "description": "Promotional discount coupon tied to plans.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["percent", "flat"]
+        },
+        "discountValue": {
+          "type": "number"
+        },
+        "applicablePlanId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "maxUses": {
+          "type": "number"
+        },
+        "usedCount": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "discountType",
+        "discountValue",
+        "applicablePlanId",
+        "maxUses",
+        "usedCount",
+        "expiresAt",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Employer payment transaction, invoice, subscription billing, and refund record.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "transactionRef": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "employerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "planId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "recordType": {
+          "type": "string",
+          "enum": ["subscription", "one_time"]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["active", "past_due", "cancelled", "none"]
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "refundedAmountInr": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["upi", "card", "netbanking", "bank_transfer", "wallet", "emi", "pay_later", "payment_link"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["paid", "pending", "failed", "refunded", "partially_refunded"]
+        },
+        "couponCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "refundReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "retryCount": {
+          "type": "number"
+        },
+        "billingPeriodLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "revenueModel": {
+          "type": "string",
+          "enum": ["bundle", "pay_per_cv", "hiring_support"]
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "gatewayProvider": {
+          "type": "string",
+          "enum": ["razorpay", "cashfree", "payu"]
+        },
+        "gstAmountInr": {
+          "type": "number"
+        },
+        "gstin": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "paymentLinkUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invoiceNumber",
+        "transactionRef",
+        "employerId",
+        "employerName",
+        "planId",
+        "planName",
+        "recordType",
+        "subscriptionStatus",
+        "amountInr",
+        "refundedAmountInr",
+        "method",
+        "status",
+        "couponCode",
+        "refundReason",
+        "retryCount",
+        "billingPeriodLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AudienceSegment": {
+      "title": "AudienceSegment",
+      "description": "Reusable audience filter segment for targeted admin campaigns.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "userRole": {
+          "type": "string",
+          "enum": ["all", "candidate", "employer"]
+        },
+        "collarType": {
+          "type": "string",
+          "enum": ["all", "blue", "grey"]
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "primaryTrade": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "verifiedOnly": {
+          "type": "boolean"
+        },
+        "estimatedCount": {
+          "type": "number"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "userRole",
+        "collarType",
+        "city",
+        "primaryTrade",
+        "verifiedOnly",
+        "estimatedCount",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampaignRecord": {
+      "title": "CampaignRecord",
+      "description": "Multi-channel messaging campaign with schedule, frequency cap, and delivery metrics.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "segmentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "segmentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "userRole": {
+          "type": "string",
+          "enum": ["all", "candidate", "employer"]
+        },
+        "collarType": {
+          "type": "string",
+          "enum": ["all", "blue", "grey"]
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "primaryTrade": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "verifiedOnly": {
+          "type": "boolean"
+        },
+        "audienceCount": {
+          "type": "number"
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["in_app", "email", "sms", "whatsapp"]
+        },
+        "templateKey": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "messageBody": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "variablesUsed": {
+          "type": "array"
+        },
+        "testRecipient": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "scheduleMode": {
+          "type": "string",
+          "enum": ["immediate", "scheduled"]
+        },
+        "scheduledFor": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "frequencyCapPerWeek": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "scheduled", "sent", "completed"]
+        },
+        "sentCount": {
+          "type": "number"
+        },
+        "deliveredCount": {
+          "type": "number"
+        },
+        "clickedCount": {
+          "type": "number"
+        },
+        "failedCount": {
+          "type": "number"
+        },
+        "lastTestSentAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "segmentId",
+        "segmentName",
+        "userRole",
+        "collarType",
+        "city",
+        "primaryTrade",
+        "verifiedOnly",
+        "audienceCount",
+        "channel",
+        "templateKey",
+        "subject",
+        "messageBody",
+        "variablesUsed",
+        "testRecipient",
+        "scheduleMode",
+        "scheduledFor",
+        "frequencyCapPerWeek",
+        "status",
+        "sentCount",
+        "deliveredCount",
+        "clickedCount",
+        "failedCount",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable admin action audit log record.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["super_admin", "support_agent", "finance"]
+        },
+        "module": {
+          "type": "string",
+          "enum": ["support", "payments", "campaigns", "admins"]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "targetCollection": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorEmail",
+        "actorName",
+        "actorRole",
+        "module",
+        "action",
+        "targetCollection",
+        "targetId",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Employer checkout order with GST calculation and swappable payment gateway metadata.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "revenueModel": { "type": "string", "enum": ["bundle", "pay_per_cv", "hiring_support"] },
+        "itemType": { "type": "string", "enum": ["bundle", "credit_pack", "hiring_milestone", "custom_plan"] },
+        "planId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "gatewayProvider": { "type": "string", "enum": ["razorpay", "cashfree", "payu"] },
+        "gatewayOrderId": { "type": "string", "maxLength": 128 },
+        "paymentMode": { "type": "string", "enum": ["upi", "card", "netbanking", "bank_transfer", "wallet", "emi", "pay_later", "payment_link"] },
+        "baseAmountInr": { "type": "number" },
+        "discountInr": { "type": "number" },
+        "gstAmountInr": { "type": "number" },
+        "totalAmountInr": { "type": "number" },
+        "gstin": { "type": "string", "maxLength": 32 },
+        "couponCode": { "type": "string", "maxLength": 32 },
+        "includeAssurance": { "type": "boolean" },
+        "assuranceFeeInr": { "type": "number" },
+        "creditsToGrant": { "type": "number" },
+        "jobPostsToGrant": { "type": "number" },
+        "cvUnlocksToGrant": { "type": "number" },
+        "validityDays": { "type": "number" },
+        "paymentLinkUrl": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["created", "pending", "paid", "failed"] },
+        "failureReason": { "type": "string", "maxLength": 300 },
+        "retryCount": { "type": "number" },
+        "createdByRole": { "type": "string", "enum": ["employer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode", "employerId", "employerName", "revenueModel", "itemType",
+        "planId", "planName", "gatewayProvider", "gatewayOrderId", "paymentMode",
+        "baseAmountInr", "discountInr", "gstAmountInr", "totalAmountInr",
+        "gstin", "couponCode", "includeAssurance", "assuranceFeeInr",
+        "creditsToGrant", "jobPostsToGrant", "cvUnlocksToGrant", "validityDays",
+        "paymentLinkUrl", "status", "failureReason", "retryCount", "createdByRole",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "EmployerEntitlement": {
+      "title": "EmployerEntitlement",
+      "description": "Employer plan quota, CV unlock credits, Assurance status, and daily unlock rate limit.",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activePlanId": { "type": "string", "maxLength": 128 },
+        "activePlanCode": { "type": "string", "maxLength": 40 },
+        "activePlanName": { "type": "string", "maxLength": 100 },
+        "revenueModel": { "type": "string", "enum": ["bundle", "pay_per_cv", "hiring_support"] },
+        "status": { "type": "string", "enum": ["none", "active", "expired"] },
+        "jobPostsTotal": { "type": "number" },
+        "jobPostsRemaining": { "type": "number" },
+        "cvUnlocksTotal": { "type": "number" },
+        "cvUnlocksRemaining": { "type": "number" },
+        "creditsBalance": { "type": "number" },
+        "assuranceActive": { "type": "boolean" },
+        "autoTopUpEnabled": { "type": "boolean" },
+        "autoTopUpPackAmountInr": { "type": "number" },
+        "dailyUnlockDate": { "type": "string", "maxLength": 16 },
+        "unlocksTodayCount": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employerId", "activePlanId", "activePlanCode", "activePlanName",
+        "revenueModel", "status", "jobPostsTotal", "jobPostsRemaining",
+        "cvUnlocksTotal", "cvUnlocksRemaining", "creditsBalance", "assuranceActive",
+        "autoTopUpEnabled", "autoTopUpPackAmountInr", "dailyUnlockDate",
+        "unlocksTodayCount", "expiresAt", "createdAt", "updatedAt"
+      ]
+    },
+    "CreditLedgerEntry": {
+      "title": "CreditLedgerEntry",
+      "description": "Immutable credit wallet top-up, unlock debit, auto-refund, and admin adjustment ledger.",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryType": { "type": "string", "enum": ["top_up", "unlock_debit", "auto_refund", "admin_credit", "admin_debit", "auto_top_up"] },
+        "amountInr": { "type": "number" },
+        "creditsDelta": { "type": "number" },
+        "balanceAfterInr": { "type": "number" },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["employer", "admin", "system"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employerId", "entryType", "amountInr", "creditsDelta",
+        "balanceAfterInr", "reason", "referenceId", "actorUid", "actorRole", "createdAt"
+      ]
+    },
+    "CandidateUnlock": {
+      "title": "CandidateUnlock",
+      "description": "Record granting an employer access to a candidate full CV and private phone/email.",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateTrade": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "candidateVerified": { "type": "boolean" },
+        "resumeCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "costCredits": { "type": "number" },
+        "usedBundleUnlock": { "type": "boolean" },
+        "refundEligibleUntil": { "type": "string", "format": "date-time" },
+        "refundStatus": { "type": "string", "enum": ["none", "requested", "refunded"] },
+        "paymentModel": { "type": "string", "enum": ["bundle", "pay_per_cv"] },
+        "unlockedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employerId", "candidateId", "candidateTrade", "candidateVerified",
+        "resumeCode", "costCredits", "usedBundleUnlock", "refundEligibleUntil",
+        "refundStatus", "paymentModel", "unlockedAt", "createdAt", "updatedAt"
+      ]
+    },
+    "GstInvoice": {
+      "title": "GstInvoice",
+      "description": "Sequential GST tax invoice for employer payments.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "paymentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "gstin": { "type": "string", "maxLength": 32 },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "revenueModel": { "type": "string", "enum": ["bundle", "pay_per_cv", "hiring_support"] },
+        "subtotalInr": { "type": "number" },
+        "discountInr": { "type": "number" },
+        "cgstInr": { "type": "number" },
+        "sgstInr": { "type": "number" },
+        "gstTotalInr": { "type": "number" },
+        "grandTotalInr": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["upi", "card", "netbanking", "bank_transfer", "wallet", "emi", "pay_later", "payment_link"] },
+        "status": { "type": "string", "enum": ["issued", "refunded", "partially_refunded"] },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "invoiceNumber", "orderId", "paymentId", "employerId", "employerName",
+        "gstin", "itemName", "revenueModel", "subtotalInr", "discountInr",
+        "cgstInr", "sgstInr", "gstTotalInr", "grandTotalInr", "paymentMode",
+        "status", "issuedAt", "createdAt"
+      ]
+    },
+    "RefundRequest": {
+      "title": "RefundRequest",
+      "description": "Gateway refund or 48-hour unreachable CV credit refund record.",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "refundType": { "type": "string", "enum": ["gateway_payment", "cv_unreachable_48h"] },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "unlockId": { "type": "string", "maxLength": 128 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "amountInr": { "type": "number" },
+        "creditsInr": { "type": "number" },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["requested", "processed", "rejected"] },
+        "gatewayRefundId": { "type": "string", "maxLength": 128 },
+        "processedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employerId", "employerName", "refundType", "paymentId", "unlockId",
+        "candidateId", "amountInr", "creditsInr", "reason", "status",
+        "gatewayRefundId", "processedByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "WebhookEventRecord": {
+      "title": "WebhookEventRecord",
+      "description": "Idempotent payment gateway webhook delivery log.",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "enum": ["razorpay", "cashfree", "payu"] },
+        "eventId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "eventType": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "signatureVerified": { "type": "boolean" },
+        "idempotencyKey": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["processed", "duplicate_ignored", "failed"] },
+        "payloadSummary": { "type": "string", "maxLength": 400 },
+        "processedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "provider", "eventId", "eventType", "orderId", "paymentId",
+        "signatureVerified", "idempotencyKey", "status", "payloadSummary",
+        "processedAt", "createdAt"
+      ]
+    },
+    "HiringBrief": {
+      "title": "HiringBrief",
+      "description": "Full Hiring Support brief, milestone payments, assigned account manager, and 7-stage pipeline.",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tradeCategory": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "workersCount": { "type": "number" },
+        "salaryPerMonthInr": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "stage": { "type": "string", "enum": ["brief", "sourcing", "shortlisted", "interviews", "offer", "joined", "replacement_window"] },
+        "quoteTotalInr": { "type": "number" },
+        "advancePercent": { "type": "number" },
+        "advancePaidInr": { "type": "number" },
+        "balancePaidInr": { "type": "number" },
+        "accountManagerName": { "type": "string", "maxLength": 100 },
+        "accountManagerPhone": { "type": "string", "maxLength": 32 },
+        "adminNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employerId", "companyName", "roleTitle", "tradeCategory", "city",
+        "workersCount", "salaryPerMonthInr", "startDate", "notes", "stage",
+        "quoteTotalInr", "advancePercent", "advancePaidInr", "balancePaidInr",
+        "accountManagerName", "accountManagerPhone", "adminNotes", "createdAt", "updatedAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app delivered campaign notice or billing alert for an employer or employee.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientRole": { "type": "string", "enum": ["candidate", "employer"] },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "campaignName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "channel": { "type": "string", "enum": ["in_app", "email", "sms", "whatsapp"] },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "read": { "type": "boolean" },
+        "clicked": { "type": "boolean" },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "ctaTab": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "recipientId", "recipientRole", "campaignId", "campaignName", "channel",
+        "subject", "body", "read", "clicked", "ctaLabel", "ctaTab",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Core non-PII user role record."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strict PII isolation subcollection (email, phone, streetAddress)."
+    },
+    "/resumes/{candidateId}": {
+      "schema": { "$ref": "#/entities/DigitalResume" },
+      "description": "Publicly searchable blue and grey collar digital resumes without PII."
+    },
+    "/employers/{employerId}": {
+      "schema": { "$ref": "#/entities/EmployerProfile" },
+      "description": "Employer company profiles and verification status."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobPost" },
+      "description": "Published job postings on the portal."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "Job applications with status pipeline tracking."
+    },
+    "/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/MessageThread" },
+      "description": "1-to-1 messaging threads between employer and candidate."
+    },
+    "/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a 1-to-1 messaging thread."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/TrustReview" },
+      "description": "Verified hire ratings and reviews."
+    },
+    "/verifications/{requestId}": {
+      "schema": { "$ref": "#/entities/VerificationRequest" },
+      "description": "Verification badge submissions and admin decisions."
+    },
+    "/replacements/{claimId}": {
+      "schema": { "$ref": "#/entities/ReplacementClaim" },
+      "description": "Free-of-cost 30-day replacement guarantee claims."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator registry with role-based permissions."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support tickets with SLA deadlines and assignment."
+    },
+    "/ticketMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/TicketMessage" },
+      "description": "Support ticket replies and internal admin notes."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "Subscription plans and pricing catalog."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/CouponCode" },
+      "description": "Promotional discount coupons for plans."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Payment transactions, invoices, subscriptions, and refunds."
+    },
+    "/segments/{segmentId}": {
+      "schema": { "$ref": "#/entities/AudienceSegment" },
+      "description": "Saved audience filter segments."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/CampaignRecord" },
+      "description": "Admin outreach campaigns and delivery metrics."
+    },
+    "/auditLog/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Immutable admin action audit trail."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Employer checkout orders with GST and payment gateway references."
+    },
+    "/entitlements/{employerId}": {
+      "schema": { "$ref": "#/entities/EmployerEntitlement" },
+      "description": "Active plan, CV unlock credits, Assurance, and daily unlock quota per employer."
+    },
+    "/creditLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/CreditLedgerEntry" },
+      "description": "Append-only credit wallet ledger entries."
+    },
+    "/unlocks/{unlockId}": {
+      "schema": { "$ref": "#/entities/CandidateUnlock" },
+      "description": "Employer-to-candidate CV and contact unlock records."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/GstInvoice" },
+      "description": "Sequential GST tax invoices."
+    },
+    "/refunds/{refundId}": {
+      "schema": { "$ref": "#/entities/RefundRequest" },
+      "description": "Payment refunds and 48h unreachable CV credit refunds."
+    },
+    "/webhookEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/WebhookEventRecord" },
+      "description": "Idempotent gateway webhook log."
+    },
+    "/hiringBriefs/{briefId}": {
+      "schema": { "$ref": "#/entities/HiringBrief" },
+      "description": "Full Hiring Support briefs, milestone payments, and 7-stage pipeline tracking."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Per-recipient in-app campaign notices and billing reminders."
+    }
+  }
+}
