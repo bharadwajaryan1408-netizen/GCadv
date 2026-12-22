@@ -47,20 +47,27 @@ export interface UserAccount {
 
 export interface UserPrivateInfo {
   uid: string;
+  fullName?: string;
   email: string;
   phone: string;
+  whatsapp?: string;
   streetAddress: string;
+  resumePdfUrl?: string;
+  resumePdfName?: string;
   updatedAt: Timestamp;
 }
 
 export interface DigitalResume {
   candidateId: string;
   resumeCode: string;
-  fullName: string;
+  maskedName?: string;
+  /** @deprecated Legacy field; keep private PII in users/{uid}/private/info. Use maskedName on public previews. */
+  fullName?: string;
   headline: string;
   collarType: CollarType;
   primaryTrade: string;
   experienceYears: number;
+  area?: string;
   city: string;
   state: string;
   expectedWage: number;
@@ -72,10 +79,12 @@ export interface DigitalResume {
   certifications: string[];
   languages: string[];
   workHistorySummary: string;
+  voiceIntroSummary?: string;
   verifiedBadge: VerificationBadgeState;
   verificationNote?: string;
   ratingAvg: number;
   reviewCount: number;
+  suspended?: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -121,6 +130,12 @@ export interface JobPost {
   updatedAt: Timestamp;
 }
 
+export interface MatchHistoryItem {
+  score: number | null;
+  reason: 'applied' | 'job_updated' | 'worker_updated' | 'weights_updated';
+  atIso: string;
+}
+
 export interface JobApplication {
   id: string;
   jobId: string;
@@ -128,11 +143,18 @@ export interface JobApplication {
   employerId: string;
   companyName: string;
   candidateId: string;
+  /** Masked display name for pre-unlock privacy (e.g. Ra••• K••••). */
   candidateName: string;
+  maskedName?: string;
   candidateTrade: string;
   candidateVerified: boolean;
   coverNote: string;
+  screeningAnswers?: string[];
   status: ApplicationStatus;
+  withdrawn?: boolean;
+  matchScore?: number | null;
+  matchUpdatedAt?: Timestamp;
+  matchHistory?: MatchHistoryItem[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -622,14 +644,14 @@ export interface CampaignRecord {
   updatedAt: Timestamp;
 }
 
-export type AuditModule = 'support' | 'payments' | 'campaigns' | 'admins';
+export type AuditModule = 'support' | 'payments' | 'campaigns' | 'admins' | 'ai_support';
 
 export interface AuditLogEntry {
   id: string;
   actorUid: string;
   actorEmail: string;
   actorName: string;
-  actorRole: AdminRole;
+  actorRole: AdminRole | 'candidate' | 'employer' | 'ai_agent';
   module: AuditModule;
   action: string;
   targetCollection: string;
@@ -637,3 +659,237 @@ export interface AuditLogEntry {
   summary: string;
   createdAt: Timestamp;
 }
+
+export interface UserPresence {
+  uid: string;
+  displayName: string;
+  role: ActiveWorkspaceRole;
+  activeWorkspace: ActiveWorkspaceRole;
+  currentSection: string;
+  status: 'online' | 'offline';
+  lastActiveAt: Timestamp;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export type SupportDomain = 'candidate' | 'employer';
+export type RoutingDesk =
+  | 'Verification'
+  | 'Finance'
+  | 'Replacement Desk'
+  | 'Operations'
+  | 'Trust & Safety';
+export type UnifiedTicketStatus = 'received' | 'assigned' | 'in_progress' | 'resolved';
+
+export interface UnifiedSupportTicket {
+  id: string;
+  ticketCode: string;
+  domain: SupportDomain;
+  uid: string;
+  raisedByName: string;
+  raisedByEmail: string;
+  whatsappPhone: string;
+  category: TicketCategory;
+  routingDesk: RoutingDesk;
+  priority: TicketPriority;
+  isPayingEmployer: boolean;
+  slaHours: number;
+  slaDueAt: Timestamp;
+  status: UnifiedTicketStatus;
+  subject: string;
+  description: string;
+  attachmentNames: string[];
+  attachmentDataUrls: string[];
+  contextPage: string;
+  contextRole: string;
+  contextPlan: string;
+  contextLastError: string;
+  contextLanguage: string;
+  assigneeUid: string;
+  assigneeName: string;
+  escalated: boolean;
+  reopenCount: number;
+  feedbackRating: number;
+  assignedAt?: Timestamp;
+  inProgressAt?: Timestamp;
+  resolvedAt?: Timestamp;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface SupportChatSession {
+  id: string;
+  uid: string;
+  domain: SupportDomain;
+  language: string;
+  status: 'active' | 'escalated' | 'closed';
+  whatsappPhone: string;
+  estimatedWaitMins: number;
+  escalatedReason: string;
+  contextPage: string;
+  contextPlan: string;
+  lastError: string;
+  unreadCount: number;
+  lastMessagePreview: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface SupportChatMessage {
+  id: string;
+  sessionId: string;
+  ticketId: string;
+  uid: string;
+  domain: SupportDomain;
+  channel: 'in_app' | 'whatsapp' | 'system';
+  sender: 'user' | 'ai' | 'agent' | 'system';
+  senderName: string;
+  text: string;
+  language: string;
+  confidence: number;
+  lowConfidence: boolean;
+  attachmentName: string;
+  attachmentDataUrl: string;
+  suggestedActions: string[];
+  feedbackVote: 'none' | 'up' | 'down';
+  whatsappPhone: string;
+  createdAt: Timestamp;
+}
+
+export interface SupportCallback {
+  id: string;
+  uid: string;
+  domain: SupportDomain;
+  requesterName: string;
+  phone: string;
+  preferredLanguage: string;
+  slotDate: string;
+  slotWindow: string;
+  topic: string;
+  ticketId: string;
+  status: 'scheduled' | 'rescheduled' | 'completed' | 'cancelled';
+  notes: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface SupportFeedbackRecord {
+  id: string;
+  uid: string;
+  domain: SupportDomain;
+  source: 'ai_chat' | 'ticket_close';
+  targetId: string;
+  vote: 'up' | 'down';
+  rating: number;
+  comment: string;
+  language: string;
+  createdAt: Timestamp;
+}
+
+export interface KbArticle {
+  id: string;
+  slug: string;
+  audience: 'worker' | 'employer' | 'both';
+  category: string;
+  title: string;
+  summary: string;
+  body: string;
+  tags: string[];
+  published: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface FloatingHelpContext {
+  currentPage: string;
+  role: ActiveWorkspaceRole;
+  domain: SupportDomain;
+  plan: string;
+  lastError: string;
+  userPhone: string;
+}
+
+export type TaskUrgency = 'critical' | 'high' | 'medium' | 'low';
+
+export interface TaskBarItem {
+  id: string;
+  domain: ActiveWorkspaceRole;
+  title: string;
+  description: string;
+  urgency: TaskUrgency;
+  categoryLabel: string;
+  ctaLabel: string;
+  targetTab: string;
+  badgeText?: string;
+}
+
+export interface MatchWeightsConfig {
+  id?: string;
+  skillsTrade: number;
+  location: number;
+  experience: number;
+  salaryFit: number;
+  availabilityShift: number;
+  verification: number;
+  language: number;
+  updatedByUid?: string;
+  updatedAt?: Timestamp;
+}
+
+export interface MatchFactorDebugEntry {
+  key: keyof Omit<MatchWeightsConfig, 'id' | 'updatedByUid' | 'updatedAt'>;
+  weight: number;
+  rawScore: number;
+  weightedContribution: number;
+  available: boolean;
+  note: string;
+}
+
+export interface MatchDebugRecord {
+  id: string;
+  applicationId: string;
+  jobId: string;
+  candidateId: string;
+  matchScore: number | null;
+  factorsUsed: number;
+  breakdownSummary: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface UnlockQuoteResponse {
+  alreadyUnlocked: boolean;
+  creditCost: number;
+  unitLabel: string;
+  creditsRemaining: number;
+  remainingAfterUnlock: number;
+  hasPlanOrCredits: boolean;
+  canUnlock: boolean;
+  jobClosed: boolean;
+  workerWithdrawn: boolean;
+  workerSuspended: boolean;
+  dailyRemaining: number;
+  refundPolicyText: string;
+  blockReason?: string;
+}
+
+export interface UnlockCandidateResponse {
+  alreadyUnlocked: boolean;
+  unlockId: string;
+  costCredits: number;
+  remainingCredits: number;
+  usedBundleUnlock: boolean;
+  refundEligibleUntilIso: string;
+  privateInfo: {
+    uid: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    whatsapp: string;
+    streetAddress: string;
+    resumePdfUrl: string;
+    resumePdfName: string;
+  } | null;
+}
+
+

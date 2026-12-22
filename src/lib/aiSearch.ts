@@ -23,8 +23,18 @@ export async function runAiSearch(params: {
     body: JSON.stringify(params),
   });
 
-  const payload = await response.json();
-  if (!response.ok) {
+  const rawText = await response.text();
+  let payload: (AiSearchResponse & { error?: string }) | null = null;
+  if (rawText) {
+    try {
+      payload = JSON.parse(rawText) as AiSearchResponse & { error?: string };
+    } catch {
+      throw new Error(
+        response.ok ? 'AI search returned an invalid response.' : `AI search failed (HTTP ${response.status}).`
+      );
+    }
+  }
+  if (!response.ok || !payload) {
     throw new Error(payload?.error || 'AI search failed. Please try again.');
   }
 

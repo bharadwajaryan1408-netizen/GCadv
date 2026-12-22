@@ -42,18 +42,36 @@ import {
   AuditLogEntry,
   DigitalResume,
   EmployerProfile,
+  KbArticle,
+  SupportCallback,
+  SupportChatMessage,
+  SupportChatSession,
+  SupportFeedbackRecord,
   SupportTicket,
   TicketCategory,
   TicketMessage,
   TicketPriority,
   TicketStatus,
+  UnifiedSupportTicket,
   UserAccount,
   UserRole,
 } from '../types/hiring';
+import {
+  AdminAiFeedbackPanel,
+  AdminCallbacksPanel,
+  AdminKnowledgeBasePanel,
+  AdminUnifiedTicketsPanel,
+} from './AdminUnifiedSupportViews';
 
 interface AdminSupportTabProps {
   tickets: SupportTicket[];
   ticketMessages: TicketMessage[];
+  unifiedTickets?: UnifiedSupportTicket[];
+  chatSessions?: SupportChatSession[];
+  chatMessages?: SupportChatMessage[];
+  callbacks?: SupportCallback[];
+  supportFeedbacks?: SupportFeedbackRecord[];
+  kbArticles?: KbArticle[];
   admins: AdminRecord[];
   users: UserAccount[];
   resumes: DigitalResume[];
@@ -64,6 +82,8 @@ interface AdminSupportTabProps {
   userEmail: string | null;
   userName: string;
 }
+
+type SupportSubView = 'unified' | 'callbacks' | 'ai_feedback' | 'kb' | 'legacy';
 
 type SupportStatusTab = 'all' | TicketStatus | 'overdue';
 
@@ -119,6 +139,12 @@ const CANNED_REPLIES: { label: string; body: string }[] = [
 export function AdminSupportTab({
   tickets,
   ticketMessages,
+  unifiedTickets = [],
+  chatSessions = [],
+  chatMessages = [],
+  callbacks = [],
+  supportFeedbacks = [],
+  kbArticles = [],
   admins,
   users,
   resumes,
@@ -145,6 +171,7 @@ export function AdminSupportTab({
   }, []);
 
   // Filters & navigation state
+  const [subView, setSubView] = useState<SupportSubView>('unified');
   const [statusTab, setStatusTab] = useState<SupportStatusTab>('all');
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TicketPriority>('all');
@@ -309,7 +336,7 @@ export function AdminSupportTab({
       setNewRaisedName(emp.companyName);
       setNewUserType('employer');
     } else if (res) {
-      setNewRaisedName(res.fullName);
+      setNewRaisedName(res.fullName || res.maskedName || res.resumeCode || 'Worker');
       setNewUserType('candidate');
     } else if (u) {
       setNewRaisedName(u.displayName);
@@ -644,10 +671,37 @@ export function AdminSupportTab({
 
   const handleExportTicketsCsv = () => {
     const dateStamp = new Date().toISOString().slice(0, 10);
+    const unifiedRows = unifiedTickets.map((t) => [
+      t.ticketCode,
+      `User/AI (${t.routingDesk})`,
+      t.subject,
+      t.raisedByName,
+      t.domain === 'employer' ? 'Employer' : 'Employee',
+      CATEGORY_LABELS[t.category] || t.category,
+      t.priority,
+      t.status,
+      t.assigneeName || 'Unassigned',
+      t.slaHours,
+      formatSlaCountdown(t, nowMs).label,
+    ]);
+    const opsRows = filteredTickets.map((t) => [
+      t.ticketCode,
+      'Ops Desk',
+      t.subject,
+      t.raisedByName,
+      t.userType === 'employer' ? 'Employer' : 'Employee',
+      CATEGORY_LABELS[t.category],
+      t.priority,
+      STATUS_LABELS[t.status],
+      t.assigneeName || 'Unassigned',
+      t.slaHours,
+      formatSlaCountdown(t, nowMs).label,
+    ]);
     downloadCsvFile(
       `goconnect-support-tickets-${dateStamp}.csv`,
       [
         'Ticket ID',
+        'Source',
         'Subject',
         'Raised By',
         'User Type',
@@ -658,18 +712,7 @@ export function AdminSupportTab({
         'SLA Hours',
         'SLA Status',
       ],
-      filteredTickets.map((t) => [
-        t.ticketCode,
-        t.subject,
-        t.raisedByName,
-        t.userType,
-        CATEGORY_LABELS[t.category],
-        t.priority,
-        STATUS_LABELS[t.status],
-        t.assigneeName || 'Unassigned',
-        t.slaHours,
-        formatSlaCountdown(t, nowMs).label,
-      ])
+      [...unifiedRows, ...opsRows]
     );
   };
 
@@ -744,7 +787,92 @@ export function AdminSupportTab({
         </div>
       )}
 
-      {/* Status Tabs with Counts */}
+      {/* Sub-View Switcher (All Tickets + Callbacks + AI & KB + Ops Bulk Actions) */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            {
+              id: 'unified',
+              label: `All Support Tickets (${unifiedTickets.length + tickets.length})`,
+            },
+            {
+              id: 'callbacks',
+              label: `Callbacks (${callbacks.filter((c) => c.status === 'scheduled' || c.status === 'rescheduled').length}/${callbacks.length})`,
+            },
+            {
+              id: 'ai_feedback',
+              label: `AI Sessions & Feedback (${supportFeedbacks.length})`,
+            },
+            {
+              id: 'kb',
+              label: `Knowledge Base (${kbArticles.length})`,
+            },
+            {
+              id: 'legacy',
+              label: `Bulk Ops Actions (${tickets.length})`,
+            },
+          ] as Array<{ id: SupportSubView; label: string }>
+        ).map((sv) => (
+          <button
+            key={sv.id}
+            type="button"
+            onClick={() => setSubView(sv.id)}
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-all cursor-pointer active:scale-[0.98] ${
+              subView === sv.id
+                ? 'bg-[var(--blue-fill)] text-[var(--on-blue)] border-[var(--blue-fill)]'
+                : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:bg-[var(--surface-2)]'
+            }`}
+          >
+            {sv.label}
+          </button>
+        ))}
+      </div>
+
+      {subView === 'unified' && (
+        <AdminUnifiedTicketsPanel
+          tickets={unifiedTickets}
+          opsTickets={tickets}
+          chatMessages={chatMessages}
+          ticketMessages={ticketMessages}
+          assigneeOptions={assigneeOptions}
+          canEdit={canEdit}
+          auditCtx={auditCtx}
+          userId={userId}
+          userName={userName}
+          nowMs={nowMs}
+          onFeedback={(msg) => setFeedback(msg || null)}
+          onError={(msg) => setErrorMsg(msg || null)}
+        />
+      )}
+
+      {subView === 'callbacks' && (
+        <AdminCallbacksPanel
+          callbacks={callbacks}
+          canEdit={canEdit}
+          auditCtx={auditCtx}
+          onFeedback={(msg) => setFeedback(msg || null)}
+        />
+      )}
+
+      {subView === 'ai_feedback' && (
+        <AdminAiFeedbackPanel
+          chatSessions={chatSessions}
+          feedbacks={supportFeedbacks}
+          auditLogs={auditLogs}
+        />
+      )}
+
+      {subView === 'kb' && (
+        <AdminKnowledgeBasePanel
+          articles={kbArticles}
+          canEdit={canEdit}
+          auditCtx={auditCtx}
+          onFeedback={(msg) => setFeedback(msg || null)}
+        />
+      )}
+
+      {/* Status Tabs with Counts (Ops Tickets Log) */}
+      {subView === 'legacy' && (
       <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
         <div className="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center gap-2">
           {(
@@ -980,8 +1108,8 @@ export function AdminSupportTab({
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="gc-table-scroll">
+            <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                 <tr>
                   <th className="px-3 py-3 w-9">
@@ -1122,6 +1250,7 @@ export function AdminSupportTab({
           </div>
         )}
       </div>
+      )}
 
       {/* Collapsible Support Audit Log */}
       {showAuditPanel && (
@@ -1163,10 +1292,10 @@ export function AdminSupportTab({
 
       {/* Right-Side Ticket Detail Drawer */}
       {activeTicket && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-black/55">
-          <div className="w-full max-w-2xl bg-[var(--surface)] h-full border-l border-[var(--border)] shadow-xl flex flex-col">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/55">
+          <div className="w-full max-w-2xl bg-[var(--surface)] h-[100dvh] border-l border-[var(--border)] shadow-xl flex flex-col pb-[env(safe-area-inset-bottom)]">
             {/* Drawer Header */}
-            <div className="px-6 py-4 border-b border-[var(--border)] flex items-start justify-between gap-4">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-bold text-[var(--blue-text)]">
@@ -1263,7 +1392,7 @@ export function AdminSupportTab({
                 <select
                   value={mergeTargetId}
                   onChange={(e) => setMergeTargetId(e.target.value)}
-                  className="flex-1 min-w-[200px] px-2.5 py-1.5 text-xs border border-[var(--amber)]/40 rounded-lg bg-[var(--bg)] text-[var(--text)]"
+                  className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] px-2.5 py-1.5 text-xs border border-[var(--amber)]/40 rounded-lg bg-[var(--bg)] text-[var(--text)]"
                 >
                   <option value="">Choose target ticket...</option>
                   {tickets
@@ -1487,11 +1616,11 @@ export function AdminSupportTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <form
             onSubmit={handleCreateTicket}
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-lg w-full p-5 space-y-4"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-lg w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <h3 className="font-display text-sm font-bold text-[var(--text)] inline-flex items-center gap-2">

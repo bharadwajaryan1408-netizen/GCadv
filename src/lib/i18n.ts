@@ -1137,7 +1137,13 @@ export function getWorkerCopy(language: SupportedLanguage): WorkerCopy {
 
 export interface EmployerCopy {
   portalTitle: string;
+  navDashboard: string;
   navJobs: string;
+  navCandidates: string;
+  navInsights: string;
+  navAnalytics: string;
+  navBillingPlans: string;
+  navHelpTickets: string;
   navTalent: string;
   navPipeline: string;
   navPlans: string;
@@ -1148,7 +1154,13 @@ export interface EmployerCopy {
   navMap: string;
   navAi: string;
   navWorkspace: string;
+  subDashboard: string;
   subJobs: string;
+  subCandidates: string;
+  subInsights: string;
+  subAnalytics: string;
+  subBillingPlans: string;
+  subHelpTickets: string;
   subTalent: string;
   subPipeline: string;
   subPlans: string;
@@ -1335,7 +1347,13 @@ export interface EmployerCopy {
 export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
   en: {
     portalTitle: 'Employer Portal',
-    navJobs: 'Job Posts',
+    navDashboard: 'Dashboard',
+    navJobs: 'Job Post',
+    navCandidates: 'Candidates',
+    navInsights: 'Insights & Analytics',
+    navAnalytics: 'Analytics',
+    navBillingPlans: 'Billing & Plans',
+    navHelpTickets: 'Help & Tickets',
     navTalent: 'Digital Resumes',
     navPipeline: 'Applicant Tracker',
     navPlans: 'Plans & Credits',
@@ -1346,7 +1364,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
     navMap: 'Workforce Map',
     navAi: 'AI Tools',
     navWorkspace: 'Google Workspace',
-    subJobs: 'Manage Jobs',
+    subDashboard: 'Dashboard',
+    subJobs: 'Job Post',
+    subCandidates: 'Candidates',
+    subInsights: 'Hiring Insights & Analytics',
+    subAnalytics: 'Analytics',
+    subBillingPlans: 'Billing & Plans',
+    subHelpTickets: 'Help & Tickets',
     subTalent: 'Digital Resumes',
     subPipeline: 'Applicant Pipeline',
     subPlans: 'Plans & Credits',
@@ -1540,7 +1564,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
   },
   hi: {
     portalTitle: 'नियोक्ता पोर्टल',
+    navDashboard: 'डैशबोर्ड',
     navJobs: 'नौकरी पोस्ट',
+    navCandidates: 'उम्मीदवार',
+    navInsights: 'इनसाइट्स और एनालिटिक्स',
+    navAnalytics: 'एनालिटिक्स',
+    navBillingPlans: 'बिलिंग और प्लान',
+    navHelpTickets: 'सहायता और टिकट',
     navTalent: 'डिजिटल रिज्यूमे',
     navPipeline: 'आवेदक ट्रैकर',
     navPlans: 'प्लान और क्रेडिट्स',
@@ -1551,7 +1581,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
     navMap: 'कार्यबल मानचित्र',
     navAi: 'AI टूल्स',
     navWorkspace: 'Google वर्कस्पेस',
-    subJobs: 'नौकरियां प्रबंधित करें',
+    subDashboard: 'डैशबोर्ड',
+    subJobs: 'नौकरी पोस्ट',
+    subCandidates: 'उम्मीदवार',
+    subInsights: 'भर्ती इनसाइट्स और एनालिटिक्स',
+    subAnalytics: 'एनालिटिक्स',
+    subBillingPlans: 'बिलिंग और प्लान',
+    subHelpTickets: 'सहायता और टिकट',
     subTalent: 'डिजिटल रिज्यूमे',
     subPipeline: 'आवेदक पाइपलाइन',
     subPlans: 'प्लान और क्रेडिट्स',
@@ -1742,7 +1778,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
   },
   mr: {
     portalTitle: 'नियोक्ता पोर्टल',
+    navDashboard: 'डॅशबोर्ड',
     navJobs: 'नोकरी पोस्ट',
+    navCandidates: 'उमेदवार',
+    navInsights: 'इनसाइट्स आणि अॅनालिटिक्स',
+    navAnalytics: 'अॅनालिटिक्स',
+    navBillingPlans: 'बिलिंग व प्लॅन',
+    navHelpTickets: 'मदत व तिकीट',
     navTalent: 'डिजिटल रिझ्युमे',
     navPipeline: 'अर्जदार ट्रॅकर',
     navPlans: 'प्लॅन आणि क्रेडिट्स',
@@ -1753,7 +1795,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
     navMap: 'कामगार नकाशा',
     navAi: 'AI साधने',
     navWorkspace: 'Google वर्कस्पेस',
-    subJobs: 'नोकऱ्या व्यवस्थापित करा',
+    subDashboard: 'डॅशबोर्ड',
+    subJobs: 'नोकरी पोस्ट',
+    subCandidates: 'उमेदवार',
+    subInsights: 'भरती इनसाइट्स आणि अॅनालिटिक्स',
+    subAnalytics: 'अॅनालिटिक्स',
+    subBillingPlans: 'बिलिंग व प्लॅन',
+    subHelpTickets: 'मदत व तिकीट',
     subTalent: 'डिजिटल रिझ्युमे',
     subPipeline: 'अर्जदार पाइपलाइन',
     subPlans: 'प्लॅन आणि क्रेडिट्स',
@@ -1942,7 +1990,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
   },
   gu: {
     portalTitle: 'નોકરીદાતા પોર્ટલ',
+    navDashboard: 'ડેશબોર્ડ',
     navJobs: 'જોબ પોસ્ટ',
+    navCandidates: 'ઉમેદવારો',
+    navInsights: 'ઇનસાઇટ્સ અને એનાલિટિક્સ',
+    navAnalytics: 'એનાલિટિક્સ',
+    navBillingPlans: 'બિલિંગ અને પ્લાન',
+    navHelpTickets: 'મદદ અને ટિકિટ',
     navTalent: 'ડિજિટલ રિઝ્યુમ',
     navPipeline: 'અરજદાર ટ્રેકર',
     navPlans: 'પ્લાન અને ક્રેડિટ્સ',
@@ -1953,7 +2007,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
     navMap: 'વર્કફોર્સ મેપ',
     navAi: 'AI ટૂલ્સ',
     navWorkspace: 'Google વર્કસ્પેસ',
-    subJobs: 'નોકરીઓ મેનેજ કરો',
+    subDashboard: 'ડેશબોર્ડ',
+    subJobs: 'જોબ પોસ્ટ',
+    subCandidates: 'ઉમેદવારો',
+    subInsights: 'હાયરિંગ ઇનસાઇટ્સ અને એનાલિટિક્સ',
+    subAnalytics: 'એનાલિટિક્સ',
+    subBillingPlans: 'બિલિંગ અને પ્લાન',
+    subHelpTickets: 'મદદ અને ટિકિટ',
     subTalent: 'ડિજિટલ રિઝ્યુમ',
     subPipeline: 'અરજદાર પાઇપલાઇન',
     subPlans: 'પ્લાન અને ક્રેડિટ્સ',
@@ -2142,7 +2202,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
   },
   ta: {
     portalTitle: 'நிறுவன தளம்',
-    navJobs: 'வேலை பதிவுகள்',
+    navDashboard: 'முகப்பு',
+    navJobs: 'வேலை பதிவு',
+    navCandidates: 'வேட்பாளர்கள்',
+    navInsights: 'தகவல் & பகுப்பாய்வு',
+    navAnalytics: 'பகுப்பாய்வு',
+    navBillingPlans: 'பில்லிங் & திட்டங்கள்',
+    navHelpTickets: 'உதவி & டிக்கெட்டுகள்',
     navTalent: 'டிஜிட்டல் ரெஸ்யூம்கள்',
     navPipeline: 'விண்ணப்பதாரர் கண்காணிப்பு',
     navPlans: 'திட்டங்கள் & கிரெடிட்ஸ்',
@@ -2153,7 +2219,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
     navMap: 'பணியாளர் வரைபடம்',
     navAi: 'AI கருவிகள்',
     navWorkspace: 'Google வொர்க்ஸ்பேஸ்',
-    subJobs: 'வேலைகளை நிர்வகி',
+    subDashboard: 'முகப்பு',
+    subJobs: 'வேலை பதிவு',
+    subCandidates: 'வேட்பாளர்கள்',
+    subInsights: 'பணியமர்த்தல் தகவல் & பகுப்பாய்வு',
+    subAnalytics: 'பகுப்பாய்வு',
+    subBillingPlans: 'பில்லிங் & திட்டங்கள்',
+    subHelpTickets: 'உதவி & டிக்கெட்டுகள்',
     subTalent: 'டிஜிட்டல் ரெஸ்யூம்கள்',
     subPipeline: 'விண்ணப்பதாரர் நிலை',
     subPlans: 'திட்டங்கள் & கிரெடிட்ஸ்',
@@ -2342,7 +2414,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
   },
   kn: {
     portalTitle: 'ಉದ್ಯೋಗದಾತ ಪೋರ್ಟಲ್',
-    navJobs: 'ಉದ್ಯೋಗ ಪೋಸ್ಟ್‌ಗಳು',
+    navDashboard: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+    navJobs: 'ಉದ್ಯೋಗ ಪೋಸ್ಟ್',
+    navCandidates: 'ಅಭ್ಯರ್ಥಿಗಳು',
+    navInsights: 'ಮಾಹಿತಿ ಮತ್ತು ವಿಶ್ಲೇಷಣೆ',
+    navAnalytics: 'ವಿಶ್ಲೇಷಣೆ',
+    navBillingPlans: 'ಬಿಲ್ಲಿಂಗ್ ಮತ್ತು ಪ್ಲಾನ್',
+    navHelpTickets: 'ಸಹಾಯ ಮತ್ತು ಟಿಕೆಟ್',
     navTalent: 'ಡಿಜಿಟಲ್ ರೆಸ್ಯೂಮ್‌ಗಳು',
     navPipeline: 'ಅರ್ಜಿದಾರರ ಟ್ರ್ಯಾಕರ್',
     navPlans: 'ಪ್ಲಾನ್ ಮತ್ತು ಕ್ರೆಡಿಟ್ಸ್',
@@ -2353,7 +2431,13 @@ export const EMPLOYER_TRANSLATIONS: Record<SupportedLanguage, EmployerCopy> = {
     navMap: 'ಕಾರ್ಮಿಕರ ನಕ್ಷೆ',
     navAi: 'AI ಸಾಧನಗಳು',
     navWorkspace: 'Google ವರ್ಕ್‌ಸ್ಪೇಸ್',
-    subJobs: 'ಉದ್ಯೋಗ ನಿರ್ವಹಣೆ',
+    subDashboard: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+    subJobs: 'ಉದ್ಯೋಗ ಪೋಸ್ಟ್',
+    subCandidates: 'ಅಭ್ಯರ್ಥಿಗಳು',
+    subInsights: 'ನೇಮಕಾತಿ ಮಾಹಿತಿ ಮತ್ತು ವಿಶ್ಲೇಷಣೆ',
+    subAnalytics: 'ವಿಶ್ಲೇಷಣೆ',
+    subBillingPlans: 'ಬಿಲ್ಲಿಂಗ್ ಮತ್ತು ಪ್ಲಾನ್',
+    subHelpTickets: 'ಸಹಾಯ ಮತ್ತು ಟಿಕೆಟ್',
     subTalent: 'ಡಿಜಿಟಲ್ ರೆಸ್ಯೂಮ್‌ಗಳು',
     subPipeline: 'ಅರ್ಜಿದಾರರ ಪೈಪ್‌ಲೈನ್',
     subPlans: 'ಪ್ಲಾನ್ ಮತ್ತು ಕ್ರೆಡಿಟ್ಸ್',
@@ -2555,12 +2639,12 @@ export interface ThemeCopy {
 }
 
 export const THEME_TRANSLATIONS: Record<SupportedLanguage, ThemeCopy> = {
-  en: { light: 'Light', dark: 'Dark', system: 'Auto (Default)', themeWord: 'Theme', tapSwitchWord: 'tap to switch to' },
-  hi: { light: 'दिन (Light)', dark: 'रात (Dark)', system: 'ऑटो', themeWord: 'थीम', tapSwitchWord: 'बदलने के लिए दबाएं:' },
-  mr: { light: 'दिवस (Light)', dark: 'रात्र (Dark)', system: 'ऑटो', themeWord: 'थीम', tapSwitchWord: 'बदलण्यासाठी टॅप करा:' },
-  gu: { light: 'લાઇટ', dark: 'ડાર્ક', system: 'ઓટો', themeWord: 'થીમ', tapSwitchWord: 'બદલવા ટૅપ કરો:' },
-  ta: { light: 'லைட்', dark: 'டார்க்', system: 'ஆட்டோ', themeWord: 'தீம்', tapSwitchWord: 'மாற்றத் தட்டவும்:' },
-  kn: { light: 'ಲೈಟ್', dark: 'ಡಾರ್ಕ್', system: 'ಆಟೋ', themeWord: 'ಥೀಮ್', tapSwitchWord: 'ಬದಲಾಯಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ:' },
+  en: { light: 'Light (default)', dark: 'Dark', system: 'Auto', themeWord: 'Theme', tapSwitchWord: 'tap to switch to' },
+  hi: { light: 'दिन · Light (डिफ़ॉल्ट)', dark: 'रात · Dark', system: 'ऑटो (Auto)', themeWord: 'थीम', tapSwitchWord: 'बदलने के लिए दबाएं:' },
+  mr: { light: 'दिवस · Light (डीफॉल्ट)', dark: 'रात्र · Dark', system: 'ऑटो', themeWord: 'थीम', tapSwitchWord: 'बदलण्यासाठी टॅप करा:' },
+  gu: { light: 'લાઇટ (ડિફોલ્ટ)', dark: 'ડાર્ક', system: 'ઓટો', themeWord: 'થીમ', tapSwitchWord: 'બદલવા ટૅપ કરો:' },
+  ta: { light: 'லைட் (இயல்புநிலை)', dark: 'டார்க்', system: 'ஆட்டோ', themeWord: 'தீம்', tapSwitchWord: 'மாற்றத் தட்டவும்:' },
+  kn: { light: 'ಲೈಟ್ (ಡೀಫಾಲ್ಟ್)', dark: 'ಡಾರ್ಕ್', system: 'ಆಟೋ', themeWord: 'ಥೀಮ್', tapSwitchWord: 'ಬದಲಾಯಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ:' },
 };
 
 export function getThemeCopy(language: SupportedLanguage): ThemeCopy {

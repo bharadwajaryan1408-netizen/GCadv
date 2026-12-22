@@ -109,8 +109,8 @@ export function RatingReviewModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl max-w-lg w-full overflow-hidden shadow-xl">
+    <div className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl max-w-lg w-full max-h-[92dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)] shadow-xl">
         <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-lg font-bold text-[var(--text)]">

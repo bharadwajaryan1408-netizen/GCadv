@@ -636,7 +636,7 @@ function WorkforceMapCanvas({ role, jobs, resumes }: InnerMapProps) {
   return (
     <div className="space-y-5">
       {/* Header & Places Search Bar */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-bold text-[var(--text)]">
@@ -785,7 +785,7 @@ function WorkforceMapCanvas({ role, jobs, resumes }: InnerMapProps) {
 
       {/* Map Canvas Container (Explicit height required per CF2) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden relative h-[460px]">
+        <div className="lg:col-span-8 bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden relative h-[340px] sm:h-[420px] lg:h-[460px]">
           {(apiStatus === APILoadingStatus.FAILED ||
             apiStatus === APILoadingStatus.AUTH_FAILURE) && (
             <div className="absolute inset-0 z-20 bg-[var(--surface-2)] flex flex-col items-center justify-center p-6 text-center gap-2">

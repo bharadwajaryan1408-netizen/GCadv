@@ -59,6 +59,7 @@ interface EmployerCheckoutModalProps {
     status: 'paid' | 'pending' | 'failed';
     invoice?: GstInvoice;
   }) => void;
+  onGetHelp?: (errorMsg: string, source: string) => void;
 }
 
 export function EmployerCheckoutModal({
@@ -68,6 +69,7 @@ export function EmployerCheckoutModal({
   coupons,
   onClose,
   onCompleted,
+  onGetHelp,
 }: EmployerCheckoutModalProps) {
   const [gatewayProvider, setGatewayProvider] =
     useState<PaymentGatewayProvider>('razorpay');
@@ -260,7 +262,7 @@ export function EmployerCheckoutModal({
       aria-labelledby="checkout-modal-title"
       className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
     >
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[94vh] overflow-y-auto shadow-xl">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[94dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)] shadow-xl">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between sticky top-0 bg-[var(--surface)] z-10">
           <div>
@@ -395,21 +397,52 @@ export function EmployerCheckoutModal({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => handleSettle('paid')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold text-[#F8FAFC] bg-[#DC2626] hover:bg-[#B91C1C] rounded-xl"
-              >
-                <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                Retry Payment
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleSettle('paid')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] text-sm font-semibold text-[#F8FAFC] bg-[#DC2626] hover:bg-[#B91C1C] rounded-xl"
+                >
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                  Retry Payment
+                </button>
+                {onGetHelp && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const err =
+                        errorMsg ||
+                        `Checkout payment failed for ${item.planName} (₹${gst.grandTotalInr})`;
+                      onClose();
+                      onGetHelp(err, 'Checkout');
+                    }}
+                    className="text-xs font-bold underline text-[var(--text)] hover:text-[var(--blue-text)] cursor-pointer"
+                  >
+                    Get help
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
           {errorMsg && txStatus !== 'failed' && (
-            <div className="p-3 bg-[var(--danger-tint)] border border-[var(--danger)]/35 rounded-lg text-xs text-[var(--danger)] flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{errorMsg}</span>
+            <div className="p-3 bg-[var(--danger-tint)] border border-[var(--danger)]/35 rounded-lg text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{errorMsg}</span>
+              </div>
+              {onGetHelp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onGetHelp(errorMsg, 'Checkout');
+                  }}
+                  className="underline font-bold text-[var(--text)] hover:text-[var(--blue-text)] cursor-pointer"
+                >
+                  Get help
+                </button>
+              )}
             </div>
           )}
 

@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { maskName } from '../lib/matchScore';
 import { useTheme } from '../lib/theme';
 import { GoConnectLogo } from './GoConnectLogo';
 import { ThemeSwitcher } from './ThemeSwitcher';
@@ -151,8 +152,10 @@ export function OnboardingWizard({
 
       await setDoc(doc(db, 'users', uid, 'private', 'info'), {
         uid,
+        fullName: cleanName,
         email: sanitizeString(user.email ?? 'user@example.com', FIELD_LIMITS.email.max),
         phone: sanitizeString(phone, FIELD_LIMITS.phone.max),
+        whatsapp: sanitizeString(phone, FIELD_LIMITS.phone.max),
         streetAddress: sanitizeString(streetAddress, FIELD_LIMITS.streetAddress.max),
         updatedAt: serverTimestamp(),
       });
@@ -160,7 +163,7 @@ export function OnboardingWizard({
       await setDoc(doc(db, 'resumes', uid), {
         candidateId: uid,
         resumeCode,
-        fullName: cleanName,
+        maskedName: maskName(cleanName),
         headline: sanitizeString(headline, FIELD_LIMITS.headline.max),
         collarType,
         primaryTrade: sanitizeString(primaryTrade, FIELD_LIMITS.primaryTrade.max),
@@ -272,13 +275,13 @@ export function OnboardingWizard({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <header className="bg-[var(--surface)] border-b border-[var(--border)] px-4 sm:px-6 py-3">
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--text)] overflow-x-clip">
+      <header className="bg-[var(--surface)] border-b border-[var(--border)] px-3 sm:px-6 py-3">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <GoConnectLogo size="md" />
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-[var(--text-muted)]">
             <ThemeSwitcher compact />
-            <span className="truncate max-w-[200px]">{user.email}</span>
+            <span className="hidden sm:inline truncate max-w-[200px]">{user.email}</span>
             <button
               type="button"
               onClick={onSignOut}
@@ -290,7 +293,7 @@ export function OnboardingWizard({
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+      <main className="max-w-5xl mx-auto px-3 sm:px-6 py-6 sm:py-10 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         {!selectedRole ? (
           <div className="space-y-6">
             <div className="max-w-2xl">
@@ -353,7 +356,7 @@ export function OnboardingWizard({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <form
               onSubmit={handleCandidateSubmit}
-              className="lg:col-span-7 bg-[var(--surface)] border border-[var(--border)] rounded-xl p-6 sm:p-8 space-y-6"
+              className="lg:col-span-7 bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 sm:p-8 space-y-6"
             >
               <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
                 <div>
@@ -401,7 +404,7 @@ export function OnboardingWizard({
                     <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                       Workforce Category
                     </label>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <button
                         type="button"
                         onClick={() => handleCollarSwitch('blue')}
@@ -838,7 +841,7 @@ export function OnboardingWizard({
         ) : (
           <form
             onSubmit={handleEmployerSubmit}
-            className="max-w-2xl mx-auto bg-[var(--surface)] border border-[var(--border)] rounded-xl p-6 sm:p-8 space-y-5"
+            className="max-w-2xl mx-auto bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 sm:p-8 space-y-5"
           >
             <div className="border-b border-[var(--border)] pb-4">
               <button

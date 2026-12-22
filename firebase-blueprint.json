@@ -37,7 +37,7 @@
     },
     "UserPrivateInfo": {
       "title": "UserPrivateInfo",
-      "description": "Isolated PII record containing email, phone, and street address.",
+      "description": "Isolated PII record containing full name, email, phone, WhatsApp, street address, and resume PDF metadata.",
       "type": "object",
       "properties": {
         "uid": {
@@ -45,6 +45,11 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
         },
         "email": {
           "type": "string",
@@ -56,10 +61,22 @@
           "minLength": 7,
           "maxLength": 24
         },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 24
+        },
         "streetAddress": {
           "type": "string",
           "minLength": 3,
           "maxLength": 240
+        },
+        "resumePdfUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "resumePdfName": {
+          "type": "string",
+          "maxLength": 120
         },
         "updatedAt": {
           "type": "string",
@@ -70,7 +87,7 @@
     },
     "DigitalResume": {
       "title": "DigitalResume",
-      "description": "Instant digital resume created during candidate registration for blue and grey collar roles.",
+      "description": "Public masked digital resume preview for blue and grey collar roles without PII.",
       "type": "object",
       "properties": {
         "candidateId": {
@@ -84,6 +101,11 @@
           "minLength": 4,
           "maxLength": 32,
           "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "maskedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
         },
         "fullName": {
           "type": "string",
@@ -106,6 +128,10 @@
         },
         "experienceYears": {
           "type": "number"
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 80
         },
         "city": {
           "type": "string",
@@ -151,6 +177,10 @@
           "minLength": 10,
           "maxLength": 1000
         },
+        "voiceIntroSummary": {
+          "type": "string",
+          "maxLength": 280
+        },
         "verifiedBadge": {
           "type": "string",
           "enum": ["unverified", "pending", "verified"]
@@ -165,6 +195,9 @@
         "reviewCount": {
           "type": "number"
         },
+        "suspended": {
+          "type": "boolean"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -177,7 +210,6 @@
       "required": [
         "candidateId",
         "resumeCode",
-        "fullName",
         "headline",
         "collarType",
         "primaryTrade",
@@ -429,6 +461,11 @@
           "minLength": 2,
           "maxLength": 100
         },
+        "maskedName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
         "candidateTrade": {
           "type": "string",
           "minLength": 2,
@@ -441,9 +478,25 @@
           "type": "string",
           "maxLength": 600
         },
+        "screeningAnswers": {
+          "type": "array"
+        },
         "status": {
           "type": "string",
           "enum": ["applied", "shortlisted", "interview", "hired", "rejected", "replacement_requested", "replaced"]
+        },
+        "withdrawn": {
+          "type": "boolean"
+        },
+        "matchScore": {
+          "type": ["number", "null"]
+        },
+        "matchUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "matchHistory": {
+          "type": "array"
         },
         "createdAt": {
           "type": "string",
@@ -1489,11 +1542,11 @@
         },
         "actorRole": {
           "type": "string",
-          "enum": ["super_admin", "support_agent", "finance"]
+          "enum": ["super_admin", "support_agent", "finance", "candidate", "employer", "ai_agent"]
         },
         "module": {
           "type": "string",
-          "enum": ["support", "payments", "campaigns", "admins"]
+          "enum": ["support", "payments", "campaigns", "admins", "ai_support"]
         },
         "action": {
           "type": "string",
@@ -1793,6 +1846,220 @@
         "subject", "body", "read", "clicked", "ctaLabel", "ctaTab",
         "createdAt", "updatedAt"
       ]
+    },
+    "UserPresence": {
+      "title": "UserPresence",
+      "description": "Lightweight real-time user session presence and active portal section without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["candidate", "employer", "admin"] },
+        "activeWorkspace": { "type": "string", "enum": ["candidate", "employer", "admin"] },
+        "currentSection": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["online", "offline"] },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "displayName", "role", "activeWorkspace", "currentSection",
+        "status", "lastActiveAt", "createdAt", "updatedAt"
+      ]
+    },
+    "UnifiedSupportTicket": {
+      "title": "UnifiedSupportTicket",
+      "description": "Unified Employee and Employer support ticket with automatic desk routing, paying-employer SLA priority, WhatsApp thread linkage, and 4-step timeline.",
+      "type": "object",
+      "properties": {
+        "ticketCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "domain": { "type": "string", "enum": ["candidate", "employer"] },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "raisedByName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "raisedByEmail": { "type": "string", "maxLength": 160 },
+        "whatsappPhone": { "type": "string", "maxLength": 24 },
+        "category": { "type": "string", "enum": ["account_kyc", "job_post", "replacement", "billing", "technical", "safety"] },
+        "routingDesk": { "type": "string", "enum": ["Verification", "Finance", "Replacement Desk", "Operations", "Trust & Safety"] },
+        "priority": { "type": "string", "enum": ["urgent", "high", "medium", "low"] },
+        "isPayingEmployer": { "type": "boolean" },
+        "slaHours": { "type": "number" },
+        "slaDueAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["received", "assigned", "in_progress", "resolved"] },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2500 },
+        "attachmentNames": { "type": "array", "items": { "type": "string" } },
+        "attachmentDataUrls": { "type": "array", "items": { "type": "string" } },
+        "contextPage": { "type": "string", "maxLength": 80 },
+        "contextRole": { "type": "string", "maxLength": 32 },
+        "contextPlan": { "type": "string", "maxLength": 100 },
+        "contextLastError": { "type": "string", "maxLength": 400 },
+        "contextLanguage": { "type": "string", "maxLength": 16 },
+        "assigneeUid": { "type": "string", "maxLength": 128 },
+        "assigneeName": { "type": "string", "maxLength": 120 },
+        "escalated": { "type": "boolean" },
+        "reopenCount": { "type": "number" },
+        "feedbackRating": { "type": "number" },
+        "assignedAt": { "type": "string", "format": "date-time" },
+        "inProgressAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ticketCode", "domain", "uid", "raisedByName", "raisedByEmail", "whatsappPhone",
+        "category", "routingDesk", "priority", "isPayingEmployer", "slaHours", "slaDueAt",
+        "status", "subject", "description", "attachmentNames", "attachmentDataUrls",
+        "contextPage", "contextRole", "contextPlan", "contextLastError", "contextLanguage",
+        "assigneeUid", "assigneeName", "escalated", "reopenCount", "feedbackRating",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SupportChatSession": {
+      "title": "SupportChatSession",
+      "description": "In-app AI & human handoff support chat session linked by domain, uid, and optional WhatsApp phone.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domain": { "type": "string", "enum": ["candidate", "employer"] },
+        "language": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "enum": ["active", "escalated", "closed"] },
+        "whatsappPhone": { "type": "string", "maxLength": 24 },
+        "estimatedWaitMins": { "type": "number" },
+        "escalatedReason": { "type": "string", "maxLength": 300 },
+        "contextPage": { "type": "string", "maxLength": 80 },
+        "contextPlan": { "type": "string", "maxLength": 100 },
+        "lastError": { "type": "string", "maxLength": 400 },
+        "unreadCount": { "type": "number" },
+        "lastMessagePreview": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "domain", "language", "status", "whatsappPhone", "estimatedWaitMins",
+        "escalatedReason", "contextPage", "contextPlan", "lastError", "unreadCount",
+        "lastMessagePreview", "createdAt", "updatedAt"
+      ]
+    },
+    "SupportChatMessage": {
+      "title": "SupportChatMessage",
+      "description": "Individual message inside an AI, Human Agent, or WhatsApp-linked support conversation.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ticketId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domain": { "type": "string", "enum": ["candidate", "employer"] },
+        "channel": { "type": "string", "enum": ["in_app", "whatsapp", "system"] },
+        "sender": { "type": "string", "enum": ["user", "ai", "agent", "system"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "language": { "type": "string", "maxLength": 16 },
+        "confidence": { "type": "number" },
+        "lowConfidence": { "type": "boolean" },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "attachmentDataUrl": { "type": "string", "maxLength": 400000 },
+        "suggestedActions": { "type": "array", "items": { "type": "string" } },
+        "feedbackVote": { "type": "string", "enum": ["none", "up", "down"] },
+        "whatsappPhone": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sessionId", "ticketId", "uid", "domain", "channel", "sender", "senderName",
+        "text", "language", "confidence", "lowConfidence", "attachmentName",
+        "attachmentDataUrl", "suggestedActions", "feedbackVote", "whatsappPhone", "createdAt"
+      ]
+    },
+    "SupportCallback": {
+      "title": "SupportCallback",
+      "description": "Scheduled callback slot matched to user language and domain.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domain": { "type": "string", "enum": ["candidate", "employer"] },
+        "requesterName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "preferredLanguage": { "type": "string", "maxLength": 16 },
+        "slotDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "slotWindow": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "topic": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "ticketId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["scheduled", "rescheduled", "completed", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "domain", "requesterName", "phone", "preferredLanguage", "slotDate",
+        "slotWindow", "topic", "ticketId", "status", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "SupportFeedback": {
+      "title": "SupportFeedback",
+      "description": "User satisfaction ratings from AI chat answers and ticket closures.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domain": { "type": "string", "enum": ["candidate", "employer"] },
+        "source": { "type": "string", "enum": ["ai_chat", "ticket_close"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "vote": { "type": "string", "enum": ["up", "down"] },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 500 },
+        "language": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "domain", "source", "targetId", "vote", "rating", "comment", "language", "createdAt"]
+    },
+    "KnowledgeBaseArticle": {
+      "title": "KnowledgeBaseArticle",
+      "description": "Help center and AI grounding knowledge base article scoped by audience.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "audience": { "type": "string", "enum": ["worker", "employer", "both"] },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "body": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "audience", "category", "title", "summary", "body", "tags", "published", "createdAt", "updatedAt"]
+    },
+    "MatchWeightsConfig": {
+      "title": "MatchWeightsConfig",
+      "description": "Admin-editable factor weights for the non-discriminatory job-candidate match engine.",
+      "type": "object",
+      "properties": {
+        "skillsTrade": { "type": "number" },
+        "location": { "type": "number" },
+        "experience": { "type": "number" },
+        "salaryFit": { "type": "number" },
+        "availabilityShift": { "type": "number" },
+        "verification": { "type": "number" },
+        "language": { "type": "number" },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["skillsTrade", "location", "experience", "salaryFit", "availabilityShift", "verification", "language", "updatedAt"]
+    },
+    "MatchDebugRecord": {
+      "title": "MatchDebugRecord",
+      "description": "Admin-only factor breakdown log per application (never readable by employers).",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "candidateId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "matchScore": { "type": ["number", "null"] },
+        "factorsUsed": { "type": "number" },
+        "breakdownSummary": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationId", "jobId", "candidateId", "factorsUsed", "breakdownSummary", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1802,11 +2069,11 @@
     },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivateInfo" },
-      "description": "Strict PII isolation subcollection (email, phone, streetAddress)."
+      "description": "Strict PII isolation subcollection (fullName, email, phone, whatsapp, streetAddress, resumePdfUrl)."
     },
     "/resumes/{candidateId}": {
       "schema": { "$ref": "#/entities/DigitalResume" },
-      "description": "Publicly searchable blue and grey collar digital resumes without PII."
+      "description": "Publicly searchable masked blue and grey collar digital resumes without PII."
     },
     "/employers/{employerId}": {
       "schema": { "$ref": "#/entities/EmployerProfile" },
@@ -1818,7 +2085,7 @@
     },
     "/applications/{applicationId}": {
       "schema": { "$ref": "#/entities/JobApplication" },
-      "description": "Job applications with status pipeline tracking."
+      "description": "Job applications with masked names, matchScore, and pipeline tracking."
     },
     "/threads/{threadId}": {
       "schema": { "$ref": "#/entities/MessageThread" },
@@ -1910,7 +2177,43 @@
     },
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/AppNotification" },
-      "description": "Per-recipient in-app campaign notices and billing reminders."
+      "description": "Per-recipient in-app campaign notices, applicant match alerts, and billing reminders."
+    },
+    "/presence/{userId}": {
+      "schema": { "$ref": "#/entities/UserPresence" },
+      "description": "Live user session activity and active workspace presence (admin-listable, owner/admin-readable)."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/UnifiedSupportTicket" },
+      "description": "Unified Employee & Employer support tickets with desk routing, paying-employer priority SLAs, and WhatsApp linkage."
+    },
+    "/chatSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SupportChatSession" },
+      "description": "In-app AI and human handoff chat sessions tagged with domain and uid."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportChatMessage" },
+      "description": "Unified chat and WhatsApp-linked support messages."
+    },
+    "/callbacks/{callbackId}": {
+      "schema": { "$ref": "#/entities/SupportCallback" },
+      "description": "Language-matched support callback bookings."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/SupportFeedback" },
+      "description": "Thumbs up/down and ticket close ratings."
+    },
+    "/kbArticles/{articleId}": {
+      "schema": { "$ref": "#/entities/KnowledgeBaseArticle" },
+      "description": "Audience-scoped Help & AI Knowledge Base articles (worker, employer, or both)."
+    },
+    "/matchSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/MatchWeightsConfig" },
+      "description": "Admin-configurable match score weights."
+    },
+    "/matchDebug/{debugId}": {
+      "schema": { "$ref": "#/entities/MatchDebugRecord" },
+      "description": "Admin-only factor breakdown logs per application; blocked for employers."
     }
   }
 }

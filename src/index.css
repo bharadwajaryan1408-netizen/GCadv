@@ -100,6 +100,17 @@
     color: var(--text);
     background-color: var(--bg);
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   h1,
@@ -241,6 +252,106 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Mobile-first safe-area & responsive scroll utilities */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.px-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.gc-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.gc-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.gc-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Instagram-inspired circular highlight ring & tactile tap feedback */
+.gc-story-ring {
+  background: linear-gradient(135deg, var(--blue-fill), #0EA5E9, var(--green-fill));
+  padding: 2.5px;
+  border-radius: 9999px;
+}
+
+.gc-story-ring-muted {
+  background: var(--border);
+  padding: 1.5px;
+  border-radius: 9999px;
+}
+
+.gc-ig-tap {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), opacity 120ms ease;
+}
+
+.gc-ig-tap:active {
+  transform: scale(0.92);
+}
+
+@keyframes startup-dot-pulse {
+  0%,
+  60%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.startup-dot {
+  display: inline-block;
+  opacity: 0.2;
+  animation: startup-dot-pulse 1.2s ease-in-out infinite;
+}
+
+.startup-dot-1 {
+  animation-delay: 0s;
+}
+
+.startup-dot-2 {
+  animation-delay: 0.2s;
+}
+
+.startup-dot-3 {
+  animation-delay: 0.4s;
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+@keyframes page-restore-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-restore-fade {
+  animation: page-restore-fade 0.35s ease-out both;
+}
+
 @media print {
   :root,
   [data-theme="dark"] {
@@ -255,6 +366,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+  .startup-dot {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+  .page-restore-fade {
+    animation: none !important;
+    opacity: 1;
+  }
   *,
   *::before,
   *::after {

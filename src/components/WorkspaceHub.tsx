@@ -405,7 +405,7 @@ export function WorkspaceHub({ userId, userEmail, userName, role }: WorkspaceHub
         headers: ['Resume Code', 'Full Name', 'Collar', 'Trade', 'Exp (Yrs)', 'City', 'Expected Wage', 'Shift', 'Verified'],
         rows: resumes.map((r) => [
           r.resumeCode,
-          r.fullName,
+          r.fullName || r.maskedName || r.resumeCode || 'Worker',
           r.collarType,
           r.primaryTrade,
           r.experienceYears,
@@ -458,7 +458,7 @@ export function WorkspaceHub({ userId, userEmail, userName, role }: WorkspaceHub
     if (role === 'candidate' && myResume) {
       lines.push(
         `DIGITAL RESUME: ${myResume.resumeCode}`,
-        `Name: ${myResume.fullName}`,
+        `Name: ${myResume.fullName || userName || myResume.maskedName || 'Worker'}`,
         `Headline: ${myResume.headline}`,
         `Trade: ${myResume.primaryTrade} (${myResume.collarType} collar)`,
         `Experience: ${myResume.experienceYears} years`,
@@ -730,8 +730,8 @@ export function WorkspaceHub({ userId, userEmail, userName, role }: WorkspaceHub
   // ==========================================================================
   if (!accessToken) {
     return (
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-8 max-w-2xl mx-auto text-center space-y-5">
-        <div className="grid grid-cols-4 gap-3 max-w-sm mx-auto">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 sm:p-8 max-w-2xl mx-auto text-center space-y-5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 max-w-sm mx-auto">
           {[
             { label: 'Calendar', Icon: Calendar },
             { label: 'Sheets', Icon: FileSpreadsheet },
@@ -966,7 +966,7 @@ export function WorkspaceHub({ userId, userEmail, userName, role }: WorkspaceHub
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text)] mb-1">Date</label>
                 <input
@@ -1244,7 +1244,7 @@ export function WorkspaceHub({ userId, userEmail, userName, role }: WorkspaceHub
                     </a>
                   )}
 
-                  <div className="border border-[var(--border)] rounded-lg overflow-x-auto max-h-72">
+                  <div className="border border-[var(--border)] rounded-lg gc-table-scroll max-h-72">
                     {sheetPreviewRows.length === 0 ? (
                       <p className="text-xs text-[var(--text-muted)] p-4 text-center">
                         This tab currently has no rows.
@@ -1582,9 +1582,9 @@ export function WorkspaceHub({ userId, userEmail, userName, role }: WorkspaceHub
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl max-w-md w-full p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 shadow-xl">
             <div className="flex items-start gap-3">
               <div
                 className={`p-2 rounded-lg shrink-0 ${

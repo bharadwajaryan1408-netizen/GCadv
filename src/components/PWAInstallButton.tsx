@@ -50,12 +50,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-install-guide-title"
         >
-          <div className="w-full max-w-sm rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-sm rounded-t-2xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:p-6 max-h-[92dvh] overflow-y-auto shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3
@@ -155,7 +155,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg bg-[var(--amber-tint)] border border-[var(--amber)] px-3 py-2 text-xs font-semibold text-[var(--amber)] shadow-lg"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 left-4 z-50 flex items-center gap-2 max-w-[calc(100vw-2rem)] rounded-lg bg-[var(--amber-tint)] border border-[var(--amber)] px-3 py-2 text-xs font-semibold text-[var(--amber)] shadow-lg"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
       <span>Offline Mode — Cached interface active</span>

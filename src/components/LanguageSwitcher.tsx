@@ -6,6 +6,7 @@ interface LanguageSwitcherProps {
   language: SupportedLanguage;
   onChange: (lang: SupportedLanguage) => void;
   compact?: boolean;
+  iconOnlyMobile?: boolean;
   align?: 'left' | 'right';
   direction?: 'down' | 'up';
   fullWidth?: boolean;
@@ -17,6 +18,7 @@ export function LanguageSwitcher({
   language,
   onChange,
   compact = false,
+  iconOnlyMobile = false,
   align = 'right',
   direction = 'down',
   fullWidth = false,
@@ -73,18 +75,20 @@ export function LanguageSwitcher({
         aria-label={`${ariaLabel}: ${current.nativeName} (${current.label})`}
         className={`${
           fullWidth ? 'w-full justify-between' : ''
-        } inline-flex items-center gap-1.5 ${
-          compact ? 'min-h-[40px] px-2.5 sm:px-3' : 'min-h-[44px] px-3'
-        } bg-[var(--bg)] hover:bg-[var(--surface-2)] border border-[var(--border)] rounded-xl text-[var(--text)] transition-colors cursor-pointer`}
+        } inline-flex items-center justify-center gap-1.5 ${
+          iconOnlyMobile
+            ? 'w-10 h-10 sm:w-auto sm:min-h-[44px] sm:px-3 bg-transparent sm:bg-[var(--bg)] border-0 sm:border sm:border-[var(--border)] rounded-full sm:rounded-xl hover:bg-[var(--surface-2)]'
+            : `${compact ? 'min-h-[40px] px-2.5 sm:px-3' : 'min-h-[44px] px-3'} bg-[var(--bg)] hover:bg-[var(--surface-2)] border border-[var(--border)] rounded-xl`
+        } text-[var(--text)] transition-colors cursor-pointer gc-ig-tap`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0">
-          <Globe className="w-4 h-4 text-[var(--blue-text)] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-bold text-[var(--text)] whitespace-nowrap truncate">
+          <Globe className={`${iconOnlyMobile ? 'w-[22px] h-[22px] sm:w-4 sm:h-4 text-[var(--text)] sm:text-[var(--blue-text)]' : 'w-4 h-4 text-[var(--blue-text)]'} shrink-0`} aria-hidden="true" />
+          <span className={`${iconOnlyMobile ? 'hidden sm:inline' : ''} text-xs font-bold text-[var(--text)] whitespace-nowrap truncate max-w-[96px] sm:max-w-none`}>
             {current.nativeName}
           </span>
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform ${
+          className={`${iconOnlyMobile ? 'hidden sm:inline' : ''} w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform ${
             open ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -95,7 +99,7 @@ export function LanguageSwitcher({
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute ${menuPositionClasses} z-50 min-w-[224px] bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl py-1.5 overflow-hidden`}
+          className={`absolute ${menuPositionClasses} z-50 min-w-[200px] max-w-[calc(100vw-1.5rem)] w-max bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl py-1.5 overflow-hidden`}
         >
           {LANGUAGE_REGIONS.map((opt) => {
             const selected = opt.code === language;

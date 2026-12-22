@@ -6,6 +6,8 @@ import { ThemePreference } from '../types/hiring';
 export type ResolvedTheme = 'light' | 'dark';
 
 const STORAGE_KEY = 'theme';
+const THEME_VERSION_KEY = 'themeV';
+const THEME_VERSION = '2';
 
 export function isValidThemePreference(value: unknown): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';
@@ -13,14 +15,22 @@ export function isValidThemePreference(value: unknown): value is ThemePreference
 
 export function readStoredThemePreference(): ThemePreference {
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const version = window.localStorage.getItem(THEME_VERSION_KEY);
+    let saved = window.localStorage.getItem(STORAGE_KEY);
+    if (version !== THEME_VERSION) {
+      if (saved !== 'dark') {
+        saved = 'light';
+        window.localStorage.setItem(STORAGE_KEY, 'light');
+      }
+      window.localStorage.setItem(THEME_VERSION_KEY, THEME_VERSION);
+    }
     if (isValidThemePreference(saved)) {
       return saved;
     }
   } catch {
     // Ignore storage errors (private mode / blocked storage)
   }
-  return 'system';
+  return 'light';
 }
 
 export function writeStoredThemePreference(pref: ThemePreference): void {
@@ -108,7 +118,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (isValidThemePreference(event.newValue)) {
         setThemePrefState(event.newValue);
       } else if (event.newValue === null) {
-        setThemePrefState('system');
+        setThemePrefState('light');
       }
     };
     window.addEventListener('storage', onStorage);
@@ -161,8 +171,8 @@ export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
     return {
-      themePref: 'system',
-      resolvedTheme: getSystemPrefersDark() ? 'dark' : 'light',
+      themePref: 'light',
+      resolvedTheme: 'light',
       setThemePref: (next) => {
         writeStoredThemePreference(next);
         const resolved = next === 'system' ? (getSystemPrefersDark() ? 'dark' : 'light') : next;

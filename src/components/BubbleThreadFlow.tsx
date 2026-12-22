@@ -11,64 +11,55 @@ import {
 
 interface BubbleThreadLoaderProps {
   label?: string;
+  logo?: React.ReactNode;
 }
 
 /**
- * Compact orbital 3-bubble + drawing-thread loader themed via CSS variables.
+ * Centered 3-bubble startup illustration -> optional logo -> Connecting workforce...
+ * Fades elements in sequentially (~0.5s each) while honoring prefers-reduced-motion.
  */
-export function BubbleThreadLoader({ label = 'Connecting workspace...' }: BubbleThreadLoaderProps) {
+export function BubbleThreadLoader({
+  label = 'Connecting workforce',
+  logo,
+}: BubbleThreadLoaderProps) {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <div className="flex flex-col items-center justify-center gap-3">
-      <div className="relative w-36 h-36 flex items-center justify-center">
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col items-center justify-center gap-4 px-6 text-center"
+    >
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.5, ease: 'easeOut' }}
+        className="relative w-36 h-32 flex items-center justify-center"
+      >
         <svg
-          viewBox="0 0 180 180"
+          viewBox="0 0 180 156"
           className="w-full h-full overflow-visible"
           aria-hidden="true"
         >
-          {/* Connecting circular thread drawing smoothly around the 3 bubbles */}
-          <motion.circle
-            cx="90"
-            cy="92"
-            r="46"
-            fill="none"
-            stroke="var(--text)"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            initial={prefersReducedMotion ? false : { pathLength: 0, rotate: -90 }}
-            animate={
-              prefersReducedMotion
-                ? { pathLength: 1 }
-                : { pathLength: [0, 1, 1, 0], rotate: [-90, -90, 270, 270] }
-            }
-            transition={
-              prefersReducedMotion
-                ? { duration: 0 }
-                : { duration: 2.6, repeat: Infinity, ease: 'easeInOut', times: [0, 0.5, 0.85, 1] }
-            }
-            style={{ originX: '90px', originY: '92px' }}
-          />
-
           {/* Bubble 1: Top-Right Coral Pink */}
           <motion.g
             initial={prefersReducedMotion ? false : { scale: 0, opacity: 0 }}
             animate={
               prefersReducedMotion
                 ? { scale: 1, opacity: 1 }
-                : { scale: [0, 1.12, 1, 1, 0], opacity: [0, 1, 1, 1, 0] }
+                : { scale: [0, 1.1, 1, 1, 0], opacity: [0, 1, 1, 1, 0] }
             }
             transition={
               prefersReducedMotion
                 ? { duration: 0 }
                 : { duration: 2.6, repeat: Infinity, times: [0, 0.14, 0.22, 0.86, 1] }
             }
-            style={{ originX: '104px', originY: '48px' }}
+            style={{ originX: '104px', originY: '40px' }}
           >
-            <circle cx="104" cy="48" r="28" fill="var(--surface)" stroke="var(--text)" strokeWidth="2.8" />
-            <path d="M81 62 A27 27 0 0 0 127 62 Q104 52 81 62 Z" fill="#F43F5E" stroke="var(--text)" strokeWidth="2" />
-            <circle cx="104" cy="43" r="8.5" fill="var(--amber-tint)" stroke="var(--text)" strokeWidth="2.2" />
-            <path d="M84 41 A21 21 0 0 1 93 29" fill="none" stroke="var(--green-fill)" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="104" cy="40" r="28" fill="var(--surface)" stroke="var(--text)" strokeWidth="2.8" />
+            <path d="M81 54 A27 27 0 0 0 127 54 Q104 44 81 54 Z" fill="#F43F5E" stroke="var(--text)" strokeWidth="2" />
+            <circle cx="104" cy="35" r="8.5" fill="var(--amber-tint)" stroke="var(--text)" strokeWidth="2.2" />
+            <path d="M84 33 A21 21 0 0 1 93 21" fill="none" stroke="var(--green-fill)" strokeWidth="2" strokeLinecap="round" />
           </motion.g>
 
           {/* Bubble 2: Left Teal Cyan */}
@@ -77,19 +68,19 @@ export function BubbleThreadLoader({ label = 'Connecting workspace...' }: Bubble
             animate={
               prefersReducedMotion
                 ? { scale: 1, opacity: 1 }
-                : { scale: [0, 0, 1.12, 1, 1, 0], opacity: [0, 0, 1, 1, 1, 0] }
+                : { scale: [0, 0, 1.1, 1, 1, 0], opacity: [0, 0, 1, 1, 1, 0] }
             }
             transition={
               prefersReducedMotion
                 ? { duration: 0 }
                 : { duration: 2.6, repeat: Infinity, times: [0, 0.16, 0.3, 0.38, 0.88, 1] }
             }
-            style={{ originX: '44px', originY: '98px' }}
+            style={{ originX: '44px', originY: '90px' }}
           >
-            <circle cx="44" cy="98" r="26" fill="var(--surface)" stroke="var(--text)" strokeWidth="2.8" />
-            <path d="M23 111 A25 25 0 0 0 65 111 Q44 102 23 111 Z" fill="#06B6D4" stroke="var(--text)" strokeWidth="2" />
-            <circle cx="44" cy="93" r="8" fill="var(--amber-tint)" stroke="var(--text)" strokeWidth="2.2" />
-            <path d="M26 91 A19 19 0 0 1 34 80" fill="none" stroke="var(--green-fill)" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="44" cy="90" r="26" fill="var(--surface)" stroke="var(--text)" strokeWidth="2.8" />
+            <path d="M23 103 A25 25 0 0 0 65 103 Q44 94 23 103 Z" fill="#06B6D4" stroke="var(--text)" strokeWidth="2" />
+            <circle cx="44" cy="85" r="8" fill="var(--amber-tint)" stroke="var(--text)" strokeWidth="2.2" />
+            <path d="M26 83 A19 19 0 0 1 34 72" fill="none" stroke="var(--green-fill)" strokeWidth="2" strokeLinecap="round" />
           </motion.g>
 
           {/* Bubble 3: Bottom-Right Amber */}
@@ -98,23 +89,57 @@ export function BubbleThreadLoader({ label = 'Connecting workspace...' }: Bubble
             animate={
               prefersReducedMotion
                 ? { scale: 1, opacity: 1 }
-                : { scale: [0, 0, 1.12, 1, 1, 0], opacity: [0, 0, 1, 1, 1, 0] }
+                : { scale: [0, 0, 1.1, 1, 1, 0], opacity: [0, 0, 1, 1, 1, 0] }
             }
             transition={
               prefersReducedMotion
                 ? { duration: 0 }
                 : { duration: 2.6, repeat: Infinity, times: [0, 0.32, 0.46, 0.54, 0.9, 1] }
             }
-            style={{ originX: '122px', originY: '128px' }}
+            style={{ originX: '122px', originY: '116px' }}
           >
-            <circle cx="122" cy="128" r="27" fill="var(--surface)" stroke="var(--text)" strokeWidth="2.8" />
-            <path d="M100 142 A26 26 0 0 0 144 142 Q122 132 100 142 Z" fill="var(--amber)" stroke="var(--text)" strokeWidth="2" />
-            <circle cx="122" cy="123" r="8.2" fill="var(--amber-tint)" stroke="var(--text)" strokeWidth="2.2" />
-            <path d="M103 121 A20 20 0 0 1 112 109" fill="none" stroke="var(--green-fill)" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="122" cy="116" r="27" fill="var(--surface)" stroke="var(--text)" strokeWidth="2.8" />
+            <path d="M100 130 A26 26 0 0 0 144 130 Q122 120 100 130 Z" fill="var(--amber)" stroke="var(--text)" strokeWidth="2" />
+            <circle cx="122" cy="111" r="8.2" fill="var(--amber-tint)" stroke="var(--text)" strokeWidth="2.2" />
+            <path d="M103 109 A20 20 0 0 1 112 97" fill="none" stroke="var(--green-fill)" strokeWidth="2" strokeLinecap="round" />
           </motion.g>
         </svg>
-      </div>
-      <p className="font-mono text-xs font-semibold text-[var(--text-muted)] tracking-wide">{label}</p>
+      </motion.div>
+
+      {logo && (
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.5,
+            delay: prefersReducedMotion ? 0 : 0.25,
+            ease: 'easeOut',
+          }}
+        >
+          {logo}
+        </motion.div>
+      )}
+
+      <motion.p
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: prefersReducedMotion ? 0 : 0.5,
+          delay: prefersReducedMotion ? 0 : 0.5,
+          ease: 'easeOut',
+        }}
+        className="font-mono text-xs sm:text-sm font-semibold text-[var(--text-muted)] tracking-wide inline-flex items-baseline justify-center"
+      >
+        <span>{label}</span>
+        <span
+          aria-hidden="true"
+          className="inline-flex w-[1.6em] justify-start pl-0.5 select-none"
+        >
+          <span className="startup-dot startup-dot-1">.</span>
+          <span className="startup-dot startup-dot-2">.</span>
+          <span className="startup-dot startup-dot-3">.</span>
+        </span>
+      </motion.p>
     </div>
   );
 }
@@ -129,6 +154,7 @@ const FLOW_BUBBLES = [
     num: '01',
     title: 'Profile',
     sub: 'Instant Resume',
+    detail: 'Create a verified blue-collar profile in 60 seconds with trade, experience, and shift preferences.',
     crescent: '#06B6D4',
     glowColor: 'rgba(6, 182, 212, 0.28)',
     Icon: FileText,
@@ -139,6 +165,7 @@ const FLOW_BUBBLES = [
     num: '02',
     title: 'Verify',
     sub: 'KYC & Trade',
+    detail: 'Quick Aadhaar/skill check gives employers confidence and prioritizes verified candidates.',
     crescent: '#F43F5E',
     glowColor: 'rgba(244, 63, 94, 0.28)',
     Icon: BadgeCheck,
@@ -149,6 +176,7 @@ const FLOW_BUBBLES = [
     num: '03',
     title: 'Connect',
     sub: 'Chat & WhatsApp',
+    detail: 'Direct employer chat, interview slot booking, and WhatsApp alerts keep every reply synced.',
     crescent: '#3B82F6',
     glowColor: 'rgba(59, 130, 246, 0.28)',
     Icon: MessageSquare,
@@ -159,6 +187,7 @@ const FLOW_BUBBLES = [
     num: '04',
     title: 'Hired',
     sub: 'Shift Confirmed',
+    detail: 'Accept shift offer with clear pay, timing, and worksite location before joining.',
     crescent: '#F59E0B',
     glowColor: 'rgba(245, 158, 11, 0.28)',
     Icon: Briefcase,
@@ -169,6 +198,7 @@ const FLOW_BUBBLES = [
     num: '05',
     title: '₹0 Shield',
     sub: '30-Day Cover',
+    detail: 'Free 30-day replacement cover for employers and dedicated dispute support for workers.',
     crescent: '#22C55E',
     glowColor: 'rgba(34, 197, 94, 0.28)',
     Icon: ShieldCheck,
@@ -199,6 +229,11 @@ export function BubbleFlowShowcase({ onGetStarted, disabled }: BubbleFlowShowcas
   const [threadStep, setThreadStep] = useState<number>(prefersReducedMotion ? 4 : 0);
   const [flowComplete, setFlowComplete] = useState<boolean>(Boolean(prefersReducedMotion));
   const [runKey, setRunKey] = useState<number>(0);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  const toggleStage = (idx: number) => {
+    setSelectedIdx((prev) => (prev === idx ? null : idx));
+  };
 
   useEffect(() => {
     if (prefersReducedMotion) {
@@ -235,10 +270,13 @@ export function BubbleFlowShowcase({ onGetStarted, disabled }: BubbleFlowShowcas
       ref={containerRef}
       className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 shadow-sm space-y-6 overflow-hidden"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg sm:text-2xl font-extrabold text-[var(--text)] tracking-tight">
           How Everything Connects
         </h2>
+        <span className="text-xs font-semibold text-[var(--text-muted)]">
+          Tap any bubble to inspect stage
+        </span>
       </div>
 
       {/* Desktop Animated Curved Thread + Pop-Out Vector Bubbles */}
@@ -295,35 +333,48 @@ export function BubbleFlowShowcase({ onGetStarted, disabled }: BubbleFlowShowcas
           {/* 5 Vector Bubbles popping out sequentially */}
           {FLOW_BUBBLES.map((bubble, idx) => {
             const isPopped = poppedCount >= idx + 1;
+            const isSelected = selectedIdx === idx;
             const Icon = bubble.Icon;
             const r = 42;
             return (
               <motion.g
                 key={`bubble-${runKey}-${bubble.num}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
+                aria-label={`Stage ${bubble.num}: ${bubble.title} — ${bubble.sub}`}
+                onClick={() => toggleStage(idx)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleStage(idx);
+                  }
+                }}
                 initial={prefersReducedMotion ? false : { scale: 0, opacity: 0 }}
                 animate={
                   isPopped
-                    ? { scale: 1, opacity: 1 }
+                    ? { scale: isSelected ? 1.07 : 1, opacity: 1 }
                     : { scale: 0, opacity: 0 }
                 }
                 whileHover={prefersReducedMotion ? undefined : { scale: 1.09, y: -4 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
                 transition={{
                   type: 'spring',
                   stiffness: 420,
                   damping: 18,
                 }}
-                style={{ originX: `${bubble.cx}px`, originY: `${bubble.cy}px`, cursor: 'pointer' }}
+                style={{ originX: `${bubble.cx}px`, originY: `${bubble.cy}px`, cursor: 'pointer', outline: 'none' }}
               >
-                {/* Glow ring on final flow completion */}
-                {flowComplete && (
+                {/* Glow ring on final flow completion or active selection */}
+                {(flowComplete || isSelected) && (
                   <motion.circle
                     cx={bubble.cx}
                     cy={bubble.cy}
-                    r={r + 8}
+                    r={isSelected ? r + 11 : r + 8}
                     fill={bubble.glowColor}
-                    initial={prefersReducedMotion ? { opacity: 0.45 } : { opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 0.55, scale: 1 }}
-                    transition={{ duration: 0.4 }}
+                    initial={prefersReducedMotion ? { opacity: 0.55 } : { opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: isSelected ? 0.85 : 0.55, scale: 1 }}
+                    transition={{ duration: 0.3 }}
                   />
                 )}
 
@@ -333,8 +384,8 @@ export function BubbleFlowShowcase({ onGetStarted, disabled }: BubbleFlowShowcas
                   cy={bubble.cy}
                   r={r}
                   fill="var(--bg)"
-                  stroke="var(--text)"
-                  strokeWidth="3"
+                  stroke={isSelected ? bubble.crescent : 'var(--text)'}
+                  strokeWidth={isSelected ? '4' : '3'}
                 />
 
                 {/* Vibrant Bottom Crescent Accent */}
@@ -423,20 +474,27 @@ export function BubbleFlowShowcase({ onGetStarted, disabled }: BubbleFlowShowcas
           const Icon = bubble.Icon;
           const isPopped = poppedCount >= idx + 1;
           const showThread = threadStep >= idx + 1;
+          const isSelected = selectedIdx === idx;
 
           return (
             <React.Fragment key={`mob-${runKey}-${bubble.num}`}>
-              <motion.div
+              <motion.button
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => toggleStage(idx)}
                 initial={prefersReducedMotion ? false : { scale: 0, opacity: 0 }}
                 animate={isPopped ? { scale: 1, opacity: 1 } : { scale: 0.4, opacity: 0.12 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 19 }}
-                className="flex items-center gap-4 w-full max-w-xs"
+                className={`flex items-center gap-4 w-full max-w-xs text-left rounded-2xl p-2 cursor-pointer transition-colors ${
+                  isSelected ? 'bg-[var(--surface-2)] ring-2 ring-[var(--blue-fill)]/50' : 'hover:bg-[var(--surface-2)]/60'
+                }`}
               >
                 {/* Vector Bubble */}
                 <div
                   className="relative w-16 h-16 rounded-full bg-[var(--bg)] border-[2.5px] border-[var(--text)] flex items-center justify-center shrink-0 overflow-hidden shadow-sm"
                   style={
-                    flowComplete
+                    flowComplete || isSelected
                       ? { boxShadow: `0 0 0 4px ${bubble.glowColor}` }
                       : undefined
                   }
@@ -459,7 +517,7 @@ export function BubbleFlowShowcase({ onGetStarted, disabled }: BubbleFlowShowcas
                   </h3>
                   <p className="text-xs font-medium text-[var(--text-muted)]">{bubble.sub}</p>
                 </div>
-              </motion.div>
+              </motion.button>
 
               {/* Vertical Drawing Thread between mobile bubbles */}
               {idx < FLOW_BUBBLES.length - 1 && (
@@ -484,52 +542,78 @@ export function BubbleFlowShowcase({ onGetStarted, disabled }: BubbleFlowShowcas
       <motion.div
         animate={flowComplete ? { scale: 1, opacity: 1 } : { scale: 0.995, opacity: 0.95 }}
         transition={{ duration: 0.35 }}
-        className="bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3"
+        className="bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] rounded-xl px-4 py-3.5 space-y-3"
       >
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-xs font-bold">
-          {FLOW_BUBBLES.map((b, i) => {
-            const active = poppedCount >= i + 1;
-            return (
-              <React.Fragment key={`pill-${b.num}`}>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-all duration-300 ${
-                    active
-                      ? 'bg-[var(--bg)] text-[var(--text)] border-[var(--blue-text)]/40 shadow-xs'
-                      : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] opacity-70'
-                  }`}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: b.crescent }}
-                    aria-hidden="true"
-                  />
-                  <span>{b.title}</span>
-                </span>
-                {i < FLOW_BUBBLES.length - 1 && (
-                  <ArrowRight
-                    className={`w-3.5 h-3.5 transition-colors duration-300 ${
-                      threadStep >= i + 1
-                        ? 'text-[var(--green-text)]'
-                        : 'text-[var(--text-muted)] opacity-40'
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-xs font-bold">
+            {FLOW_BUBBLES.map((b, i) => {
+              const active = poppedCount >= i + 1;
+              const isSelected = selectedIdx === i;
+              return (
+                <React.Fragment key={`pill-${b.num}`}>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => toggleStage(i)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border transition-all duration-200 cursor-pointer active:scale-95 ${
+                      isSelected
+                        ? 'bg-[var(--blue-fill)] text-[var(--on-blue)] border-[var(--blue-fill)] shadow-sm'
+                        : active
+                          ? 'bg-[var(--bg)] text-[var(--text)] border-[var(--blue-text)]/40 shadow-xs hover:border-[var(--blue-text)]'
+                          : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] opacity-75 hover:opacity-100'
                     }`}
-                    aria-hidden="true"
-                  />
-                )}
-              </React.Fragment>
-            );
-          })}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: isSelected ? 'currentColor' : b.crescent }}
+                      aria-hidden="true"
+                    />
+                    <span>{b.title}</span>
+                  </button>
+                  {i < FLOW_BUBBLES.length - 1 && (
+                    <ArrowRight
+                      className={`w-3.5 h-3.5 transition-colors duration-300 ${
+                        threadStep >= i + 1
+                          ? 'text-[var(--green-text)]'
+                          : 'text-[var(--text-muted)] opacity-40'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+
+          {onGetStarted && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onGetStarted}
+              className="inline-flex items-center gap-1.5 px-4 min-h-[40px] py-1.5 bg-[var(--green-fill)] hover:opacity-90 active:scale-[0.98] text-[var(--on-green)] text-xs font-extrabold rounded-lg transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+            >
+              <span>Start Now</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        {onGetStarted && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onGetStarted}
-            className="inline-flex items-center gap-1.5 px-4 min-h-[40px] py-1.5 bg-[var(--green-fill)] hover:opacity-90 text-[var(--on-green)] text-xs font-extrabold rounded-lg transition-opacity whitespace-nowrap shrink-0"
-          >
-            <span>Start Now</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+        {selectedIdx !== null && FLOW_BUBBLES[selectedIdx] && (
+          <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <p className="text-[var(--text)] font-medium">
+              <span className="font-mono font-bold text-[var(--blue-text)] mr-2">
+                {FLOW_BUBBLES[selectedIdx].num} · {FLOW_BUBBLES[selectedIdx].title}:
+              </span>
+              {FLOW_BUBBLES[selectedIdx].detail}
+            </p>
+            <button
+              type="button"
+              onClick={() => setSelectedIdx(null)}
+              className="text-[11px] font-bold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer active:scale-95 transition-all"
+            >
+              Clear
+            </button>
+          </div>
         )}
       </motion.div>
     </div>

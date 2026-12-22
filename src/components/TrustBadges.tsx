@@ -58,7 +58,7 @@ export function VerifiedTrustBadge({
 
 export function ReplacementGuaranteeTag({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--blue-text)] whitespace-nowrap shrink-0">
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--blue-text)] sm:whitespace-nowrap shrink-0">
       <ShieldCheck className="w-4 h-4 text-[var(--blue-text)] shrink-0" />
       <span>{compact ? '30-Day Free Replacement' : '30-Day Free-of-Cost Replacement Covered'}</span>
     </span>
@@ -148,7 +148,7 @@ export function DigitalResumeCard({
 
   return (
     <article className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
-      <div className="px-6 py-5 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 bg-[var(--surface-2)]">
+      <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 bg-[var(--surface-2)]">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
             <span className="font-mono font-medium text-[var(--text)] tabular-nums">{resume.resumeCode}</span>
@@ -158,7 +158,7 @@ export function DigitalResumeCard({
             <VerifiedTrustBadge state={resume.verifiedBadge} label="Verified Tradesperson" />
           </div>
           <h3 className="font-display text-xl font-bold text-[var(--text)] tracking-tight truncate">
-            {resume.fullName}
+            {resume.fullName || resume.maskedName || resume.resumeCode}
           </h3>
           <p className="text-sm font-medium text-[var(--text)]">{resume.headline}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)] pt-1">
@@ -193,7 +193,7 @@ export function DigitalResumeCard({
         </div>
       </div>
 
-      <div className="p-6 space-y-6">
+      <div className="p-4 sm:p-6 space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pb-5 border-b border-[var(--border)]">
           <div>
             <p className="text-xs text-[var(--text-muted)]">Expected Wage</p>

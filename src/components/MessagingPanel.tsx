@@ -134,7 +134,7 @@ export function MessagingPanel({
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[520px]">
-      <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[var(--border)] divide-y divide-[var(--border)] max-h-[520px] overflow-y-auto">
+      <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[var(--border)] divide-y divide-[var(--border)] max-h-56 lg:max-h-[520px] overflow-y-auto">
         <div className="px-4 py-3 bg-[var(--surface-2)] border-b border-[var(--border)]">
           <h3 className="text-xs font-semibold text-[var(--text-muted)]">
             Active Threads ({threads.length})
@@ -171,7 +171,7 @@ export function MessagingPanel({
       <div className="lg:col-span-8 flex flex-col justify-between bg-[var(--bg)]">
         {activeThread ? (
           <>
-            <div className="px-5 py-3.5 bg-[var(--surface)] border-b border-[var(--border)] flex items-center justify-between gap-4">
+            <div className="px-3.5 sm:px-5 py-3.5 bg-[var(--surface)] border-b border-[var(--border)] flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <h4 className="font-display text-sm font-bold text-[var(--text)] truncate">
                   {currentRole === 'employer'
@@ -184,7 +184,7 @@ export function MessagingPanel({
               </div>
             </div>
 
-            <div className="flex-1 p-5 space-y-3 max-h-[380px] overflow-y-auto">
+            <div className="flex-1 p-3.5 sm:p-5 space-y-3 max-h-[380px] overflow-y-auto">
               {messages.length === 0 ? (
                 <p className="text-xs text-[var(--text-muted)] text-center py-8">
                   Send a message below to begin coordinating shifts or interviews.

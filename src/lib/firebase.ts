@@ -12,7 +12,6 @@ import {
   DocumentData,
   DocumentReference,
   DocumentSnapshot,
-  enableNetwork,
   Firestore,
   getDoc,
   getDocFromServer,
@@ -76,7 +75,9 @@ function createFirestoreInstance(): Firestore {
   try {
     return initializeFirestore(
       app,
-      { experimentalForceLongPolling: true },
+      {
+        experimentalAutoDetectLongPolling: true,
+      },
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
@@ -276,7 +277,6 @@ export async function getDocWithRetry<T = DocumentData>(
       if (!isTransientFirestoreOfflineError(error) || attempt === maxRetries) {
         throw error;
       }
-      await enableNetwork(db).catch(() => {});
       await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
     }
   }
@@ -287,19 +287,8 @@ export async function testConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (isTransientFirestoreOfflineError(error)) {
-      try {
-        await enableNetwork(db);
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        await getDocFromServer(doc(db, 'test', 'connection'));
-      } catch (retryError) {
-        if (
-          retryError instanceof Error &&
-          retryError.message.includes('the client is offline')
-        ) {
-          console.error('Please check your Firebase configuration. Firestore client is offline.');
-        }
-      }
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration. Firestore client is offline.');
     }
   }
 }

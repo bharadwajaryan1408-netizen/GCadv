@@ -191,7 +191,7 @@ export function CampaignInboxSection({
           {notifications.map((n) => (
             <div
               key={n.id}
-              className={`px-5 py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
+              className={`px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
                 n.channel === 'email'
                   ? 'always-light'
                   : n.read
@@ -219,7 +219,7 @@ export function CampaignInboxSection({
                     : 'Just now'}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {!n.read && (
                   <button
                     type="button"

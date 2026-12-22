@@ -32,6 +32,7 @@ interface EmployerBillingTabProps {
   creditLedger: CreditLedgerEntry[];
   onGoToPlans: () => void;
   onRetryPayment: (payment: PaymentRecord) => void;
+  onGetHelp?: (errorMsg: string, source: string) => void;
 }
 
 function PaymentStatusChip({ status }: { status: PaymentRecord['status'] }) {
@@ -74,6 +75,7 @@ export function EmployerBillingTab({
   creditLedger,
   onGoToPlans,
   onRetryPayment,
+  onGetHelp,
 }: EmployerBillingTabProps) {
   const active = isEntitlementActive(entitlement);
   const daysLeft = getDaysUntilExpiry(entitlement);
@@ -272,6 +274,20 @@ export function EmployerBillingTab({
                       >
                         <RefreshCw className="w-3 h-3" aria-hidden="true" />
                         Retry
+                      </button>
+                    )}
+                    {p.status === 'failed' && onGetHelp && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onGetHelp(
+                            `Payment failed for ${p.planName} (${p.invoiceNumber}, ₹${p.amountInr})`,
+                            'Billing & Plans'
+                          )
+                        }
+                        className="text-xs font-bold underline text-[var(--text-muted)] hover:text-[var(--blue-text)] cursor-pointer"
+                      >
+                        Get help
                       </button>
                     )}
                   </div>

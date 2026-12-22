@@ -1,6 +1,6 @@
 import { addDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
-import { AdminRole, AuditModule, TicketPriority, SupportTicket } from '../types/hiring';
+import { AdminRole, AuditModule, TicketPriority } from '../types/hiring';
 
 export const SLA_HOURS_BY_PRIORITY: Record<TicketPriority, number> = {
   urgent: 1,
@@ -9,10 +9,13 @@ export const SLA_HOURS_BY_PRIORITY: Record<TicketPriority, number> = {
   low: 48,
 };
 
-export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
+export const ADMIN_ROLE_LABELS: Record<AdminRole | 'candidate' | 'employer' | 'ai_agent', string> = {
   super_admin: 'Super Admin',
   support_agent: 'Support Agent',
   finance: 'Finance',
+  candidate: 'Employee',
+  employer: 'Employer',
+  ai_agent: 'AI Support Assistant',
 };
 
 export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, string> = {
@@ -37,14 +40,22 @@ export function canManageAdmins(role: AdminRole): boolean {
   return role === 'super_admin';
 }
 
-export function isTicketOverdue(ticket: SupportTicket, nowMs: number): boolean {
+export interface SlaTicketLike {
+  status: string;
+  slaHours: number;
+  slaDueAt?: Timestamp;
+  resolvedAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export function isTicketOverdue(ticket: SlaTicketLike, nowMs: number): boolean {
   if (ticket.status === 'resolved') return false;
   const dueMs = ticket.slaDueAt?.toMillis?.() ?? 0;
   return dueMs > 0 && nowMs > dueMs;
 }
 
 export function formatSlaCountdown(
-  ticket: SupportTicket,
+  ticket: SlaTicketLike,
   nowMs: number
 ): { label: string; overdue: boolean; met: boolean } {
   const dueMs = ticket.slaDueAt?.toMillis?.() ?? 0;

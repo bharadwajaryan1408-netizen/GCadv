@@ -1315,7 +1315,7 @@ export function AdminPaymentsTab({
 
       {generatedLink && (
         <div className="bg-[var(--blue-tint)] border border-[var(--blue-text)]/35 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text)]">
-          <div className="truncate flex-1 min-w-[200px]">
+          <div className="truncate w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-w-0">
             <strong>Generated Payment Link:</strong>{' '}
             <span className="font-mono">{generatedLink}</span>
           </div>
@@ -1501,8 +1501,8 @@ export function AdminPaymentsTab({
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="gc-table-scroll">
+                <table className="w-full min-w-[680px] text-left text-xs">
                   <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Invoice / Ref</th>
@@ -1651,8 +1651,8 @@ export function AdminPaymentsTab({
                 No employer profiles registered yet.
               </div>
             ) : (
-              <div className="border border-[var(--border)] rounded-xl overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="border border-[var(--border)] rounded-xl gc-table-scroll">
+                <table className="w-full min-w-[640px] text-left text-xs">
                   <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Employer</th>
@@ -1935,8 +1935,8 @@ export function AdminPaymentsTab({
                   </p>
                 </div>
               ) : (
-                <div className="border border-[var(--border)] rounded-xl overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="border border-[var(--border)] rounded-xl gc-table-scroll">
+                  <table className="w-full min-w-[640px] text-left text-xs">
                     <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Plan</th>
@@ -2035,8 +2035,8 @@ export function AdminPaymentsTab({
                   No coupon codes configured yet.
                 </div>
               ) : (
-                <div className="border border-[var(--border)] rounded-xl overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="border border-[var(--border)] rounded-xl gc-table-scroll">
+                  <table className="w-full min-w-[640px] text-left text-xs">
                     <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Coupon Code</th>
@@ -2156,9 +2156,9 @@ export function AdminPaymentsTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-md w-full p-5 space-y-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-md w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div>
                 <span className="font-mono text-xs font-bold text-[var(--blue-text)]">
@@ -2178,37 +2178,37 @@ export function AdminPaymentsTab({
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
+              <div className="min-w-0">
                 <div className="text-[var(--text-muted)]">Employer</div>
-                <div className="font-semibold text-[var(--text)]">{viewingPayment.employerName}</div>
+                <div className="font-semibold text-[var(--text)] break-words">{viewingPayment.employerName}</div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[var(--text-muted)]">Plan</div>
-                <div className="font-semibold text-[var(--text)]">{viewingPayment.planName}</div>
+                <div className="font-semibold text-[var(--text)] break-words">{viewingPayment.planName}</div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[var(--text-muted)]">Amount</div>
                 <div className="font-mono font-bold text-[var(--text)] tabular-nums">
                   ₹{viewingPayment.amountInr.toLocaleString('en-IN')}
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[var(--text-muted)]">Refunded</div>
                 <div className="font-mono font-semibold text-[var(--danger)] tabular-nums">
                   ₹{(viewingPayment.refundedAmountInr || 0).toLocaleString('en-IN')}
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[var(--text-muted)]">Method</div>
-                <div className="font-medium text-[var(--text)]">{METHOD_LABELS[viewingPayment.method]}</div>
+                <div className="font-medium text-[var(--text)] break-words">{METHOD_LABELS[viewingPayment.method]}</div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[var(--text-muted)]">Retries</div>
                 <div className="font-mono text-[var(--text)] tabular-nums">{viewingPayment.retryCount}</div>
               </div>
-              <div className="col-span-2">
+              <div className="col-span-2 min-w-0">
                 <div className="text-[var(--text-muted)]">Transaction Ref</div>
-                <div className="font-mono text-[var(--text)]">{viewingPayment.transactionRef}</div>
+                <div className="font-mono text-[var(--text)] break-all">{viewingPayment.transactionRef}</div>
               </div>
               {viewingPayment.refundReason && (
                 <div className="col-span-2 p-2.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-lg">
@@ -2222,7 +2222,7 @@ export function AdminPaymentsTab({
               <button
                 type="button"
                 onClick={() => handleDownloadInvoice(viewingPayment)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface-2)] rounded-lg"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] sm:min-h-0 sm:py-1.5 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface-2)] rounded-lg"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download Invoice
@@ -2244,11 +2244,11 @@ export function AdminPaymentsTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <form
             onSubmit={handleSubmitRefund}
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-md w-full p-5 space-y-4"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-md w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <h3 className="font-display text-sm font-bold text-[var(--text)]">
@@ -2367,11 +2367,11 @@ export function AdminPaymentsTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <form
             onSubmit={handleRecordPayment}
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-lg w-full p-5 space-y-4"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-lg w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <h3 className="font-display text-sm font-bold text-[var(--text)]">
@@ -2533,11 +2533,11 @@ export function AdminPaymentsTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <form
             onSubmit={handleSavePlan}
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-lg w-full p-5 space-y-4"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-lg w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <h3 className="font-display text-sm font-bold text-[var(--text)]">
@@ -2684,11 +2684,11 @@ export function AdminPaymentsTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <form
             onSubmit={handleCreateCoupon}
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-md w-full p-5 space-y-4"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-md w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <h3 className="font-display text-sm font-bold text-[var(--text)]">Create Coupon Code</h3>
@@ -2701,8 +2701,8 @@ export function AdminPaymentsTab({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="sm:col-span-2">
                 <label className="block font-semibold text-[var(--text)] mb-1">Coupon Code</label>
                 <input
                   type="text"
@@ -2761,7 +2761,7 @@ export function AdminPaymentsTab({
                   className="w-full px-3 py-2 font-mono bg-[var(--bg)] border border-[var(--border)] text-[var(--text)] rounded-lg"
                 />
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label className="block font-semibold text-[var(--text)] mb-1">Expiry Date</label>
                 <input
                   type="date"
@@ -2777,14 +2777,14 @@ export function AdminPaymentsTab({
               <button
                 type="button"
                 onClick={() => setShowCouponModal(false)}
-                className="px-3.5 py-1.5 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] rounded-lg"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] rounded-lg"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingCoupon}
-                className="px-4 py-1.5 text-xs font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:brightness-110 disabled:opacity-60 rounded-lg"
+                className="px-4 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:brightness-110 disabled:opacity-60 rounded-lg"
               >
                 {savingCoupon ? 'Creating...' : 'Create Coupon'}
               </button>
@@ -2798,11 +2798,11 @@ export function AdminPaymentsTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <form
             onSubmit={handleAdjustCredits}
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-md w-full p-5 space-y-4 text-xs"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-md w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <h3 className="font-display text-sm font-bold text-[var(--text)]">
@@ -2893,11 +2893,11 @@ export function AdminPaymentsTab({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <form
             onSubmit={handleCreateCustomPlanAndLink}
-            className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-lg w-full p-5 space-y-4 text-xs"
+            className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-lg w-full max-h-[92dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <h3 className="font-display text-sm font-bold text-[var(--text)]">

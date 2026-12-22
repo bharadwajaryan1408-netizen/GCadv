@@ -14,25 +14,38 @@ import {
 } from 'firebase/firestore';
 import {
   BadgeCheck,
+  Bookmark,
   Briefcase,
   CheckCircle2,
   ClipboardList,
   Edit3,
   FileText,
+  LifeBuoy,
   Loader2,
+  LogOut,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Mic,
+  Moon,
+  PhoneCall,
   Search,
+  Send,
+  Share2,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Sun,
+  Ticket,
+  TrendingUp,
+  Wrench,
   X,
 } from 'lucide-react';
 import { runAiSearch } from '../lib/aiSearch';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { getWorkerCopy, SupportedLanguage } from '../lib/i18n';
+import { maskName } from '../lib/matchScore';
 import {
   BLUE_COLLAR_TRADES,
   FIELD_LIMITS,
@@ -85,6 +98,8 @@ interface CandidateDashboardProps {
   onThreadViewed?: (threadId: string) => void;
   changedApplicationIds?: string[];
   isAdminMode?: boolean;
+  onOpenSupport?: (tab: 'chat' | 'raise' | 'tickets' | 'callbacks') => void;
+  onSignOut?: () => void;
 }
 
 export function CandidateDashboard({
@@ -98,6 +113,8 @@ export function CandidateDashboard({
   onThreadViewed,
   changedApplicationIds = [],
   isAdminMode = false,
+  onOpenSupport,
+  onSignOut,
 }: CandidateDashboardProps) {
   const t = getWorkerCopy(language);
   const [resume, setResume] = useState<DigitalResume | null>(null);
@@ -116,6 +133,55 @@ export function CandidateDashboard({
   const [wageRangeFilter, setWageRangeFilter] = useState<'all' | 'entry' | 'mid' | 'senior'>('all');
   const [shiftFilter, setShiftFilter] = useState<'all' | ShiftType>('all');
   const [replacementOnly, setReplacementOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [copiedJobId, setCopiedJobId] = useState<string | null>(null);
+  const [savedJobIds, setSavedJobIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(`gc_saved_jobs_${userId}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const savedJobIdSet = useMemo(() => new Set(savedJobIds), [savedJobIds]);
+
+  const toggleSaveJob = (jobId: string) => {
+    setSavedJobIds((prev) => {
+      const next = prev.includes(jobId) ? prev.filter((id) => id !== jobId) : [...prev, jobId];
+      try {
+        window.localStorage.setItem(`gc_saved_jobs_${userId}`, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const handleShareJob = async (job: JobPost) => {
+    const pay =
+      job.wagePeriod === 'hourly'
+        ? `₹${job.wageAmount.toLocaleString('en-IN')}/hr`
+        : `₹${job.wageAmount.toLocaleString('en-IN')}/mo`;
+    const text = `${job.title} at ${job.companyName} (${job.city}, ${job.state}) · ${pay}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: job.title, text, url: window.location.href });
+        return;
+      }
+    } catch {
+      // User dismissed native share sheet or unsupported
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} — ${window.location.href}`);
+      setCopiedJobId(job.id);
+      window.setTimeout(() => setCopiedJobId((cur) => (cur === job.id ? null : cur)), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -285,6 +351,7 @@ export function CandidateDashboard({
     setWageRangeFilter('all');
     setShiftFilter('all');
     setReplacementOnly(false);
+    setSavedOnly(false);
     clearAiSearch();
   };
 
@@ -294,12 +361,22 @@ export function CandidateDashboard({
     wageRangeFilter !== 'all' ||
     shiftFilter !== 'all' ||
     replacementOnly ||
+    savedOnly ||
     searchQuery.trim().length > 0 ||
     aiMatches !== null;
+
+  const activeFilterCount =
+    (collarFilter !== 'all' ? 1 : 0) +
+    (wageModeFilter !== 'all' ? 1 : 0) +
+    (wageRangeFilter !== 'all' ? 1 : 0) +
+    (shiftFilter !== 'all' ? 1 : 0) +
+    (replacementOnly ? 1 : 0) +
+    (savedOnly ? 1 : 0);
 
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = jobs.filter((job) => {
+      if (savedOnly && !savedJobIdSet.has(job.id)) return false;
       if (collarFilter !== 'all' && job.collarType !== collarFilter) return false;
       if (wageModeFilter !== 'all' && job.wagePeriod !== wageModeFilter) return false;
       if (shiftFilter !== 'all' && job.shiftType !== shiftFilter) return false;
@@ -348,6 +425,8 @@ export function CandidateDashboard({
     wageRangeFilter,
     shiftFilter,
     replacementOnly,
+    savedOnly,
+    savedJobIdSet,
     searchQuery,
     aiMatches,
   ]);
@@ -387,10 +466,11 @@ export function CandidateDashboard({
   const ensureLiveResumeRecord = async (): Promise<DigitalResume | null> => {
     if (resume) return resume;
     if (!isAdminMode || !activeResume) return null;
+    const cleanName = activeResume.fullName || userName || 'Admin Worker';
     const payload = {
       candidateId: userId,
       resumeCode: activeResume.resumeCode,
-      fullName: activeResume.fullName,
+      maskedName: maskName(cleanName),
       headline: activeResume.headline,
       collarType: activeResume.collarType,
       primaryTrade: activeResume.primaryTrade,
@@ -430,7 +510,7 @@ export function CandidateDashboard({
 
   const startEditingResume = () => {
     if (!activeResume) return;
-    setEditFullName(activeResume.fullName);
+    setEditFullName(activeResume.fullName || userName || '');
     setEditHeadline(activeResume.headline);
     setEditCollar(activeResume.collarType);
     setEditTrade(activeResume.primaryTrade);
@@ -462,10 +542,11 @@ export function CandidateDashboard({
     }
 
     setSavingEdit(true);
+    const cleanFullName = sanitizeString(editFullName, FIELD_LIMITS.fullName.max);
     try {
       await ensureLiveResumeRecord();
       await updateDoc(doc(db, 'resumes', userId), {
-        fullName: sanitizeString(editFullName, FIELD_LIMITS.fullName.max),
+        maskedName: maskName(cleanFullName),
         headline: sanitizeString(editHeadline, FIELD_LIMITS.headline.max),
         collarType: editCollar,
         primaryTrade: sanitizeString(editTrade, FIELD_LIMITS.primaryTrade.max),
@@ -483,6 +564,23 @@ export function CandidateDashboard({
         workHistorySummary: sanitizeString(editSummary, FIELD_LIMITS.workHistorySummary.max),
         updatedAt: serverTimestamp(),
       });
+      await setDoc(
+        doc(db, 'users', userId, 'private', 'info'),
+        { uid: userId, fullName: cleanFullName, updatedAt: serverTimestamp() },
+        { merge: true }
+      ).catch(() => {});
+
+      const token = await auth.currentUser?.getIdToken().catch(() => null);
+      if (token) {
+        await fetch('/api/worker/sync-preview', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ fullName: cleanFullName }),
+        }).catch(() => {});
+      }
       setEditingResume(false);
     } catch (errCause) {
       handleFirestoreError(errCause, OperationType.UPDATE, `resumes/${userId}`);
@@ -496,23 +594,45 @@ export function CandidateDashboard({
     if (!applyingJob || !activeResume || applyBusy) return;
     setApplyBusy(true);
     const appId = `${applyingJob.id}_${userId}`;
+    const cleanCoverNote = sanitizeString(coverNote, FIELD_LIMITS.coverNoteMax);
 
     try {
       const resolvedResume = resume ?? (await ensureLiveResumeRecord()) ?? activeResume;
-      await setDoc(doc(db, 'applications', appId), {
-        jobId: applyingJob.id,
-        jobTitle: applyingJob.title,
-        employerId: applyingJob.employerId,
-        companyName: applyingJob.companyName,
-        candidateId: userId,
-        candidateName: resolvedResume.fullName,
-        candidateTrade: resolvedResume.primaryTrade,
-        candidateVerified: resolvedResume.verifiedBadge === 'verified',
-        coverNote: sanitizeString(coverNote, FIELD_LIMITS.coverNoteMax),
-        status: 'applied',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      const token = await auth.currentUser?.getIdToken().catch(() => null);
+      if (token) {
+        const res = await fetch('/api/applications/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            jobId: applyingJob.id,
+            coverNote: cleanCoverNote,
+          }),
+        });
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody?.error || `Failed to submit application (${res.status})`);
+        }
+      } else {
+        const safeMasked = resolvedResume.maskedName || maskName(resolvedResume.fullName || userName);
+        await setDoc(doc(db, 'applications', appId), {
+          jobId: applyingJob.id,
+          jobTitle: applyingJob.title,
+          employerId: applyingJob.employerId,
+          companyName: applyingJob.companyName,
+          candidateId: userId,
+          candidateName: safeMasked,
+          maskedName: safeMasked,
+          candidateTrade: resolvedResume.primaryTrade,
+          candidateVerified: resolvedResume.verifiedBadge === 'verified',
+          coverNote: cleanCoverNote,
+          status: 'applied',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
       setApplyingJob(null);
       setCoverNote('');
       onChangeTab('applications');
@@ -532,7 +652,7 @@ export function CandidateDashboard({
           employerId: app.employerId,
           candidateId: userId,
           employerName: app.companyName,
-          candidateName: activeResume?.fullName ?? userName,
+          candidateName: activeResume?.maskedName || maskName(activeResume?.fullName || userName),
           jobId: app.jobId,
           jobTitle: app.jobTitle,
           lastMessage: `Inquiry regarding ${app.jobTitle}`,
@@ -565,7 +685,7 @@ export function CandidateDashboard({
       const resolvedResume = resume ?? (await ensureLiveResumeRecord()) ?? activeResume;
       await setDoc(doc(db, 'verifications', reqId), {
         userId,
-        userName: resolvedResume.fullName,
+        userName: resolvedResume.fullName || userName || resolvedResume.maskedName || 'Worker',
         userRole: 'candidate',
         verificationType: verType,
         documentReference: sanitizeString(verDocRef, FIELD_LIMITS.documentReference.max),
@@ -612,8 +732,8 @@ export function CandidateDashboard({
   const profileAiPrompt =
     profileAiMode === 'interview'
       ? language === 'hi'
-        ? `मेरा नाम ${activeResume.fullName} है और मैं ${activeResume.city}, ${activeResume.state} में ${activeResume.primaryTrade} (${activeResume.experienceYears} साल का अनुभव) हूँ। कृपया मेरे साथ हिंदी में एक सरल प्रैक्टिस इंटरव्यू शुरू करें। एक बार में एक सवाल पूछें और मेरा जवाब सुनने के बाद सुझाव दें।`
-        : `Hi, I am ${activeResume.fullName}, a ${activeResume.primaryTrade} with ${activeResume.experienceYears} years of experience in ${activeResume.city}, ${activeResume.state}. Please run a practical shift interview practice with me. Ask one question at a time and give me simple feedback after I answer.`
+        ? `मेरा नाम ${activeResume.fullName || userName || activeResume.maskedName || 'Worker'} है और मैं ${activeResume.city}, ${activeResume.state} में ${activeResume.primaryTrade} (${activeResume.experienceYears} साल का अनुभव) हूँ। कृपया मेरे साथ हिंदी में एक सरल प्रैक्टिस इंटरव्यू शुरू करें। एक बार में एक सवाल पूछें और मेरा जवाब सुनने बाद सुझाव दें।`
+        : `Hi, I am ${activeResume.fullName || userName || activeResume.maskedName || 'Worker'}, a ${activeResume.primaryTrade} with ${activeResume.experienceYears} years of experience in ${activeResume.city}, ${activeResume.state}. Please run a practical shift interview practice with me. Ask one question at a time and give me simple feedback after I answer.`
       : profileAiMode === 'resume'
         ? language === 'hi'
           ? `कृपया मेरे डिजिटल रिज्यूमे को बेहतर बनाने में मदद करें ताकि मुझे अच्छी नौकरी जल्दी मिले।\nट्रेड: ${activeResume.primaryTrade}\nअनुभव: ${activeResume.experienceYears} वर्ष\nहेडलाइन: ${activeResume.headline}\nकौशल: ${activeResume.skills.join(', ')}\nकार्य सारांश: ${activeResume.workHistorySummary}\nसरल हिंदी में बेहतर हेडलाइन और 3 सुधार बताएं।`
@@ -646,8 +766,8 @@ export function CandidateDashboard({
         </div>
       )}
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* KPI Strip — visible on tablet/desktop; phones use IG-style Profile header & Stories strip */}
+      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
           <p className="text-xs font-medium text-[var(--text-muted)]">{t.kpiResumeCode}</p>
           <p className="font-mono text-base font-bold text-[var(--text)] mt-1 tabular-nums">
@@ -681,15 +801,15 @@ export function CandidateDashboard({
 
       {/* Tab 1: Job Board */}
       {activeTab === 'jobs' && (
-        <div className="space-y-5">
-          {/* Search + AI Search + Quick-Filter Bar */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 space-y-3.5">
-            <form
-              onSubmit={handleAiJobSearch}
-              className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3"
-            >
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="space-y-4 sm:space-y-5">
+          {/* Mobile-only compact Search + AI + Filter button bar (< md) */}
+          <div className="md:hidden space-y-2.5">
+            <form onSubmit={handleAiJobSearch} className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
                 <input
                   type="text"
                   value={searchQuery}
@@ -700,7 +820,330 @@ export function CandidateDashboard({
                     }
                   }}
                   placeholder={t.searchPlaceholder}
-                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-[var(--bg)] text-[var(--text)] border border-[var(--border)] rounded-lg focus:outline-none focus:border-[var(--blue-text)]"
+                  className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] rounded-xl focus:outline-none focus:border-[var(--blue-text)]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={aiLoading}
+                aria-label={aiLoading ? t.searchingAi : t.aiSmartSearch}
+                title={t.aiSmartSearch}
+                className="min-h-[44px] min-w-[44px] px-3 inline-flex items-center justify-center bg-[var(--blue-fill)] text-[var(--on-blue)] rounded-xl disabled:opacity-60 shrink-0 active:scale-95 transition-transform"
+              >
+                {aiLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                aria-expanded={mobileFiltersOpen}
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                className={`min-h-[44px] px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl border shrink-0 transition-all active:scale-95 ${
+                  mobileFiltersOpen || activeFilterCount > 0
+                    ? 'bg-[var(--blue-tint)] text-[var(--blue-text)] border-[var(--blue-text)]/40'
+                    : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)]'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                <span>Filter</span>
+                {activeFilterCount > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--blue-fill)] text-[var(--on-blue)] text-[10px] font-mono font-bold tabular-nums inline-flex items-center justify-center">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </form>
+
+            {(hasActiveFilters || aiMatches !== null) && !mobileFiltersOpen && (
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  {filteredJobs.length} {t.resultsSuffix}
+                </span>
+                <div className="flex items-center gap-3">
+                  {aiMatches !== null && (
+                    <button
+                      type="button"
+                      onClick={clearAiSearch}
+                      className="text-[11px] font-semibold text-[var(--blue-text)] hover:underline whitespace-nowrap"
+                    >
+                      {t.clearAi}
+                    </button>
+                  )}
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetAllJobFilters}
+                      className="text-[11px] font-semibold text-[var(--blue-text)] hover:underline whitespace-nowrap"
+                    >
+                      {t.resetFilters}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {mobileFiltersOpen && (
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3.5 space-y-3 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[var(--text)]">{t.payShiftFilters}</span>
+                  <button
+                    type="button"
+                    aria-label="Close filters"
+                    onClick={() => setMobileFiltersOpen(false)}
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-2)]"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {/* Quick Filter Buttons (moved from Stories strip) */}
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick job filters">
+                  {[
+                    {
+                      id: 'all',
+                      label: 'All Jobs',
+                      active: !hasActiveFilters,
+                      onClick: resetAllJobFilters,
+                    },
+                    {
+                      id: 'day',
+                      label: 'Day Shift',
+                      active: shiftFilter === 'day',
+                      onClick: () => setShiftFilter((v) => (v === 'day' ? 'all' : 'day')),
+                    },
+                    {
+                      id: 'night',
+                      label: 'Night',
+                      active: shiftFilter === 'night',
+                      onClick: () => setShiftFilter((v) => (v === 'night' ? 'all' : 'night')),
+                    },
+                    {
+                      id: 'highpay',
+                      label: 'Top Pay',
+                      active: wageRangeFilter === 'senior',
+                      onClick: () => setWageRangeFilter((v) => (v === 'senior' ? 'all' : 'senior')),
+                    },
+                    {
+                      id: 'protected',
+                      label: 'Protected',
+                      active: replacementOnly,
+                      onClick: () => setReplacementOnly((v) => !v),
+                    },
+                    {
+                      id: 'saved',
+                      label: savedJobIds.length > 0 ? `Saved (${savedJobIds.length})` : 'Saved',
+                      active: savedOnly,
+                      onClick: () => setSavedOnly((v) => !v),
+                    },
+                  ].map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={chip.active}
+                      onClick={chip.onClick}
+                      className={`min-h-[34px] px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
+                        chip.active
+                          ? 'bg-[var(--blue-fill)] border-[var(--blue-fill)] text-[var(--on-blue)]'
+                          : 'bg-[var(--bg)] border-[var(--border)] text-[var(--text)]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Collar Type Toggle */}
+                <div className="grid grid-cols-3 gap-1 p-1 bg-[var(--surface-2)] rounded-lg">
+                  {(['all', 'blue', 'grey'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setCollarFilter(mode)}
+                      className={`min-h-[38px] px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                        collarFilter === mode
+                          ? 'bg-[var(--bg)] text-[var(--text)] shadow-sm'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {mode === 'all'
+                        ? t.allTrades
+                        : mode === 'blue'
+                          ? t.blueCollar
+                          : t.greyCollar}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Pay Type Toggle */}
+                <div className="grid grid-cols-3 gap-1 p-1 bg-[var(--surface-2)] rounded-lg">
+                  {(
+                    [
+                      { id: 'all', label: t.allPayTypes },
+                      { id: 'hourly', label: t.dailyHourlyWage },
+                      { id: 'monthly', label: t.monthlySalary },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setWageModeFilter(item.id)}
+                      className={`min-h-[38px] px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors leading-tight ${
+                        wageModeFilter === item.id
+                          ? 'bg-[var(--bg)] text-[var(--blue-text)] shadow-sm'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Pay Range Buttons */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: t.anyRange },
+                      {
+                        id: 'entry',
+                        label:
+                          wageModeFilter === 'hourly'
+                            ? '≤ ₹1,200/day'
+                            : wageModeFilter === 'monthly'
+                              ? '≤ ₹20k/mo'
+                              : '≤ ₹1.2k/d · ₹20k/m',
+                      },
+                      {
+                        id: 'mid',
+                        label:
+                          wageModeFilter === 'hourly'
+                            ? '₹1.2k–₹2k/day'
+                            : wageModeFilter === 'monthly'
+                              ? '₹20k–₹35k/mo'
+                              : '₹1.2k–2k · 20k–35k',
+                      },
+                      {
+                        id: 'senior',
+                        label:
+                          wageModeFilter === 'hourly'
+                            ? '₹2,000+/day'
+                            : wageModeFilter === 'monthly'
+                              ? '₹35k+/mo'
+                              : '₹2k+/d · ₹35k+/m',
+                      },
+                    ] as const
+                  ).map((range) => (
+                    <button
+                      key={range.id}
+                      type="button"
+                      onClick={() => setWageRangeFilter(range.id)}
+                      className={`min-h-[38px] px-2.5 py-1.5 text-[11px] font-medium rounded-lg border transition-colors ${
+                        wageRangeFilter === range.id
+                          ? 'bg-[var(--blue-tint)] border-[var(--blue-text)] text-[var(--blue-text)]'
+                          : 'bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {range.label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  aria-label={t.allShifts}
+                  value={shiftFilter}
+                  onChange={(e) => setShiftFilter(e.target.value as 'all' | ShiftType)}
+                  className="w-full min-h-[42px] px-3 py-2 text-xs font-medium border border-[var(--border)] rounded-lg bg-[var(--bg)] text-[var(--text)]"
+                >
+                  <option value="all">{t.allShifts}</option>
+                  <option value="day">{t.dayShift}</option>
+                  <option value="night">{t.nightShift}</option>
+                  <option value="rotational">{t.rotationalShift}</option>
+                </select>
+
+                <label className="min-h-[40px] inline-flex items-center gap-2 text-xs font-medium text-[var(--text)] cursor-pointer px-1">
+                  <input
+                    type="checkbox"
+                    checked={replacementOnly}
+                    onChange={(e) => setReplacementOnly(e.target.checked)}
+                    className="rounded border-[var(--border)] accent-[var(--blue-fill)]"
+                  />
+                  {t.replacementProtected}
+                </label>
+
+                <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                    {filteredJobs.length} {t.resultsSuffix}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={resetAllJobFilters}
+                        className="min-h-[38px] px-3 text-xs font-semibold text-[var(--blue-text)] hover:underline"
+                      >
+                        {t.resetFilters}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setMobileFiltersOpen(false)}
+                      className="min-h-[38px] px-4 text-xs font-semibold bg-[var(--blue-fill)] text-[var(--on-blue)] rounded-lg"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {aiError && (
+              <div className="p-3 bg-[var(--danger-tint)] border border-[var(--danger)] rounded-xl text-xs text-[var(--danger)] flex items-center justify-between gap-2">
+                <span>{aiError}</span>
+                <button
+                  type="button"
+                  onClick={() => setAiError(null)}
+                  className="font-semibold underline"
+                >
+                  {t.dismiss}
+                </button>
+              </div>
+            )}
+
+            {aiSummary && (
+              <div className="p-3 bg-[var(--blue-tint)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-semibold">{t.aiMatchSummary}</span> {aiSummary}
+                </div>
+                <span className="font-mono font-semibold text-[var(--blue-text)] whitespace-nowrap tabular-nums">
+                  {filteredJobs.length} {t.resultsSuffix}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Search + AI Search + Quick-Filter Bar (tablet & laptop unchanged) */}
+          <div className="hidden md:block bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 space-y-3 sm:space-y-3.5">
+            <form
+              onSubmit={handleAiJobSearch}
+              className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3"
+            >
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="gc-job-search-input"
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (aiMatches !== null && e.target.value.trim() === '') {
+                      clearAiSearch();
+                    }
+                  }}
+                  placeholder={t.searchPlaceholder}
+                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-[var(--bg)] text-[var(--text)] border border-[var(--border)] rounded-xl sm:rounded-lg focus:outline-none focus:border-[var(--blue-text)]"
                 />
               </div>
 
@@ -729,7 +1172,7 @@ export function CandidateDashboard({
                   </button>
                 )}
 
-                <div className="flex items-center gap-1 p-1 bg-[var(--surface-2)] rounded-lg">
+                <div className="flex items-center gap-1 p-1 bg-[var(--surface-2)] rounded-lg max-w-full overflow-x-auto gc-no-scrollbar">
                   {(['all', 'blue', 'grey'] as const).map((mode) => (
                     <button
                       key={mode}
@@ -760,7 +1203,7 @@ export function CandidateDashboard({
               </div>
 
               {/* Daily Wage vs Monthly Salary Toggle */}
-              <div className="flex items-center gap-1 p-1 bg-[var(--surface-2)] rounded-lg">
+              <div className="flex items-center gap-1 p-1 bg-[var(--surface-2)] rounded-lg max-w-full overflow-x-auto gc-no-scrollbar">
                 {(
                   [
                     { id: 'all', label: t.allPayTypes },
@@ -919,9 +1362,10 @@ export function CandidateDashboard({
               )}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-2 sm:space-y-4">
               {filteredJobs.map((job) => {
                 const alreadyApplied = appliedJobIds.has(job.id);
+                const isSaved = savedJobIdSet.has(job.id);
                 const wageLabel =
                   job.wagePeriod === 'hourly'
                     ? `₹${job.wageAmount.toLocaleString('en-IN')}/hr`
@@ -931,105 +1375,293 @@ export function CandidateDashboard({
                     ? `~₹${(job.wageAmount * 8).toLocaleString('en-IN')}/day (8h)`
                     : null;
                 const aiMatch = aiMatches?.[job.id];
+                const companyInitials = (job.companyName || 'GC')
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0] || '')
+                  .join('')
+                  .toUpperCase();
 
                 return (
                   <article
                     key={job.id}
-                    className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+                    className="-mx-3 sm:mx-0 bg-[var(--bg)] sm:bg-[var(--surface)] border-y sm:border border-[var(--border)] rounded-none sm:rounded-xl overflow-hidden"
                   >
-                    <div className="space-y-2 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
-                        <span>{job.collarType === 'blue' ? t.blueCollar : t.greyCollar}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{job.tradeCategory}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="capitalize">
-                          {job.shiftType} {t.shiftSuffix}
-                        </span>
+                    {/* ------------------------------------------------------ */}
+                    {/* Instagram-Style Mobile Feed Post (< sm)                */}
+                    {/* ------------------------------------------------------ */}
+                    <div className="sm:hidden">
+                      {/* Post Header */}
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className={job.employerVerified ? 'gc-story-ring shrink-0' : 'gc-story-ring-muted shrink-0'}>
+                            <span className="w-8 h-8 rounded-full bg-[var(--surface)] text-[var(--blue-text)] font-display text-[11px] font-bold flex items-center justify-center ring-2 ring-[var(--bg)]">
+                              {companyInitials}
+                            </span>
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-bold text-[var(--text)] flex items-center gap-1 truncate">
+                              <span className="truncate">{job.companyName}</span>
+                              {job.employerVerified && (
+                                <BadgeCheck className="w-3.5 h-3.5 text-[var(--blue-text)] shrink-0" aria-label={t.verifiedEmployer} />
+                              )}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate capitalize">
+                              {job.city}, {job.state} · {job.shiftType} {t.shiftSuffix}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono text-[13px] font-bold text-[var(--text)] tabular-nums">
+                            {wageLabel}
+                          </p>
+                          {dailyApproxLabel && (
+                            <p className="text-[10px] font-semibold text-[var(--blue-text)] tabular-nums">
+                              {dailyApproxLabel}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Editorial Visual Card Frame (IG Feed Media Canvas) */}
+                      <div
+                        className={`px-5 py-6 text-white space-y-2.5 ${
+                          job.collarType === 'blue'
+                            ? 'bg-gradient-to-br from-[#0B1B3A] via-[#1E3A8A] to-[#15803D]'
+                            : 'bg-gradient-to-br from-[#0F172A] via-[#1D4ED8] to-[#0E7490]'
+                        }`}
+                      >
+                        <p className="text-[11px] font-semibold text-white/85 flex items-center gap-1.5 flex-wrap">
+                          <span>{job.collarType === 'blue' ? t.blueCollar : t.greyCollar}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{job.tradeCategory}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{job.experienceRequired}+ {t.yrsExp}</span>
+                        </p>
+                        <h3 className="font-display text-xl font-bold leading-snug tracking-tight">
+                          {job.title}
+                        </h3>
                         {job.replacementCovered && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <ReplacementGuaranteeTag compact />
-                          </>
-                        )}
-                      </div>
-
-                      <h3 className="font-display text-lg font-bold text-[var(--text)]">
-                        {job.title}
-                      </h3>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
-                        <span className="font-semibold text-[var(--text)]">{job.companyName}</span>
-                        <VerifiedTrustBadge
-                          state={job.employerVerified}
-                          label={t.verifiedEmployer}
-                        />
-                        <span aria-hidden="true">·</span>
-                        <RatingSummaryInline reviews={reviews} targetId={job.employerId} />
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                          {job.city}, {job.state}
-                        </span>
-                      </div>
-
-                      <p className="text-sm text-[var(--text-muted)] line-clamp-2 pt-1">
-                        {job.description}
-                      </p>
-
-                      {aiMatch && (
-                        <p className="text-xs text-[var(--text)] bg-[var(--blue-tint)] border border-[var(--border)] rounded-lg px-3 py-1.5">
-                          <span className="font-semibold text-[var(--blue-text)]">
-                            {t.aiMatch} ({aiMatch.relevanceScore}%):
-                          </span>{' '}
-                          {aiMatch.reason}
-                        </p>
-                      )}
-
-                      <p className="text-xs text-[var(--text-muted)] pt-1">
-                        {t.skillsLabel} {job.requiredSkills.join(' · ') || 'General trade proficiency'}
-                        {job.benefits.length > 0 && ` · ${t.benefitsLabel} ${job.benefits.join(' · ')}`}
-                      </p>
-                    </div>
-
-                    <div className="flex lg:flex-col items-center lg:items-end justify-between gap-3 shrink-0 border-t lg:border-t-0 pt-4 lg:pt-0 border-[var(--border)]">
-                      <div className="lg:text-right">
-                        <p className="font-mono text-base font-bold text-[var(--text)] tabular-nums">
-                          {wageLabel}
-                        </p>
-                        {dailyApproxLabel && (
-                          <p className="text-xs font-medium text-[var(--blue-text)] tabular-nums">
-                            {dailyApproxLabel}
+                          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#BBF7D0]">
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            30-Day Free Replacement
                           </p>
                         )}
-                        <p className="text-xs text-[var(--text-muted)] tabular-nums">
-                          {job.openingsCount} {t.openingsLabel} · {job.experienceRequired}+ {t.yrsExp}
+                      </div>
+
+                      {/* Classic Instagram Action Bar */}
+                      <div className="px-3 py-2 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1">
+                          {alreadyApplied ? (
+                            <button
+                              type="button"
+                              onClick={() => onChangeTab('applications')}
+                              className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full bg-[var(--green-tint)] text-[var(--green-text)] text-xs font-bold gc-ig-tap"
+                            >
+                              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              {t.appliedTrack}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCoverNote(
+                                  `Available for ${job.shiftType} shift in ${job.city}. ${activeResume.experienceYears} years experience in ${activeResume.primaryTrade}.`
+                                );
+                                setApplyingJob(job);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-[var(--blue-fill)] text-[var(--on-blue)] text-xs font-bold gc-ig-tap"
+                            >
+                              <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              Apply
+                            </button>
+                          )}
+
+                          {alreadyApplied && (
+                            <button
+                              type="button"
+                              aria-label="Open messages"
+                              onClick={() => onChangeTab('messages')}
+                              className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-2)] gc-ig-tap"
+                            >
+                              <MessageCircle className="w-[21px] h-[21px]" strokeWidth={1.9} aria-hidden="true" />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            aria-label={copiedJobId === job.id ? 'Job link copied' : 'Share job'}
+                            onClick={() => void handleShareJob(job)}
+                            className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-2)] gc-ig-tap"
+                          >
+                            <Share2 className="w-[20px] h-[20px]" strokeWidth={1.9} aria-hidden="true" />
+                          </button>
+                          {copiedJobId === job.id && (
+                            <span className="text-[11px] font-semibold text-[var(--green-text)]">
+                              Copied
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          aria-label={isSaved ? 'Remove saved job' : 'Save job'}
+                          aria-pressed={isSaved}
+                          onClick={() => toggleSaveJob(job.id)}
+                          className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-2)] gc-ig-tap"
+                        >
+                          <Bookmark
+                            className={`w-[22px] h-[22px] ${
+                              isSaved ? 'fill-[var(--text)] text-[var(--text)]' : ''
+                            }`}
+                            strokeWidth={1.9}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+
+                      {/* Caption Block */}
+                      <div className="px-3.5 pb-3.5 space-y-1.5 text-[13px] leading-snug">
+                        <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)] tabular-nums">
+                          <span>{job.openingsCount} {t.openingsLabel}</span>
+                          <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                          <RatingSummaryInline reviews={reviews} targetId={job.employerId} />
+                        </div>
+
+                        <p className="text-[var(--text)] line-clamp-2">
+                          <span className="font-bold mr-1.5">{job.companyName}</span>
+                          <span className="text-[var(--text-muted)]">{job.description}</span>
+                        </p>
+
+                        {aiMatch && (
+                          <p className="text-xs text-[var(--text)] bg-[var(--blue-tint)] border border-[var(--border)] rounded-lg px-2.5 py-1.5">
+                            <span className="font-semibold text-[var(--blue-text)]">
+                              {t.aiMatch} ({aiMatch.relevanceScore}%):
+                            </span>{' '}
+                            {aiMatch.reason}
+                          </p>
+                        )}
+
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {job.requiredSkills.join(' · ') || 'General trade proficiency'}
+                          {job.benefits.length > 0 && ` · ${job.benefits.join(' · ')}`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* ------------------------------------------------------ */}
+                    {/* Tablet & Desktop Classic Card Layout (sm+)             */}
+                    {/* ------------------------------------------------------ */}
+                    <div className="hidden sm:flex p-6 flex-col lg:flex-row lg:items-center justify-between gap-6">
+                      <div className="space-y-2 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                          <span>{job.collarType === 'blue' ? t.blueCollar : t.greyCollar}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{job.tradeCategory}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="capitalize">
+                            {job.shiftType} {t.shiftSuffix}
+                          </span>
+                          {job.replacementCovered && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <ReplacementGuaranteeTag compact />
+                            </>
+                          )}
+                        </div>
+
+                        <h3 className="font-display text-lg font-bold text-[var(--text)]">
+                          {job.title}
+                        </h3>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                          <span className="font-semibold text-[var(--text)]">{job.companyName}</span>
+                          <VerifiedTrustBadge
+                            state={job.employerVerified}
+                            label={t.verifiedEmployer}
+                          />
+                          <span aria-hidden="true">·</span>
+                          <RatingSummaryInline reviews={reviews} targetId={job.employerId} />
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                            {job.city}, {job.state}
+                          </span>
+                        </div>
+
+                        <p className="text-sm text-[var(--text-muted)] line-clamp-2 pt-1">
+                          {job.description}
+                        </p>
+
+                        {aiMatch && (
+                          <p className="text-xs text-[var(--text)] bg-[var(--blue-tint)] border border-[var(--border)] rounded-lg px-3 py-1.5">
+                            <span className="font-semibold text-[var(--blue-text)]">
+                              {t.aiMatch} ({aiMatch.relevanceScore}%):
+                            </span>{' '}
+                            {aiMatch.reason}
+                          </p>
+                        )}
+
+                        <p className="text-xs text-[var(--text-muted)] pt-1">
+                          {t.skillsLabel} {job.requiredSkills.join(' · ') || 'General trade proficiency'}
+                          {job.benefits.length > 0 && ` · ${t.benefitsLabel} ${job.benefits.join(' · ')}`}
                         </p>
                       </div>
 
-                      {alreadyApplied ? (
-                        <button
-                          type="button"
-                          onClick={() => onChangeTab('applications')}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] text-xs font-semibold text-[var(--green-text)] bg-[var(--green-tint)] border border-[var(--border)] rounded-lg whitespace-nowrap"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          {t.appliedTrack}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCoverNote(
-                              `Available for ${job.shiftType} shift in ${job.city}. ${activeResume.experienceYears} years experience in ${activeResume.primaryTrade}.`
-                            );
-                            setApplyingJob(job);
-                          }}
-                          className="px-4 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:opacity-90 rounded-lg transition-opacity whitespace-nowrap"
-                        >
-                          {t.applyWithResume}
-                        </button>
-                      )}
+                      <div className="flex lg:flex-col items-center lg:items-end justify-between gap-3 shrink-0 border-t lg:border-t-0 pt-4 lg:pt-0 border-[var(--border)]">
+                        <div className="lg:text-right">
+                          <p className="font-mono text-base font-bold text-[var(--text)] tabular-nums">
+                            {wageLabel}
+                          </p>
+                          {dailyApproxLabel && (
+                            <p className="text-xs font-medium text-[var(--blue-text)] tabular-nums">
+                              {dailyApproxLabel}
+                            </p>
+                          )}
+                          <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                            {job.openingsCount} {t.openingsLabel} · {job.experienceRequired}+ {t.yrsExp}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label={isSaved ? 'Remove saved job' : 'Save job'}
+                            aria-pressed={isSaved}
+                            onClick={() => toggleSaveJob(job.id)}
+                            className="w-10 h-10 rounded-lg inline-flex items-center justify-center border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-2)] text-[var(--text)]"
+                          >
+                            <Bookmark
+                              className={`w-4 h-4 ${isSaved ? 'fill-[var(--blue-text)] text-[var(--blue-text)]' : ''}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+
+                          {alreadyApplied ? (
+                            <button
+                              type="button"
+                              onClick={() => onChangeTab('applications')}
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] text-xs font-semibold text-[var(--green-text)] bg-[var(--green-tint)] border border-[var(--border)] rounded-lg whitespace-nowrap"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              {t.appliedTrack}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCoverNote(
+                                  `Available for ${job.shiftType} shift in ${job.city}. ${activeResume.experienceYears} years experience in ${activeResume.primaryTrade}.`
+                                );
+                                setApplyingJob(job);
+                              }}
+                              className="px-4 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:opacity-90 rounded-lg transition-opacity whitespace-nowrap"
+                            >
+                              {t.applyWithResume}
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </article>
                 );
@@ -1063,8 +1695,135 @@ export function CandidateDashboard({
             />
           ) : (
             <>
+              {/* Instagram-Style Mobile Profile Header (< sm) */}
+              <div className="sm:hidden space-y-4 -mx-3 px-4 pb-4 border-b border-[var(--border)]/75">
+                <div className="flex items-center gap-5">
+                  <span className={activeResume.verifiedBadge === 'verified' ? 'gc-story-ring shrink-0' : 'gc-story-ring-muted shrink-0'}>
+                    <span className="w-[72px] h-[72px] rounded-full bg-gradient-to-br from-[var(--blue-fill)] to-[var(--green-fill)] text-white font-display text-2xl font-bold flex items-center justify-center ring-[3px] ring-[var(--bg)]">
+                      {(activeResume.fullName || userName || 'W')
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((p) => p[0] || '')
+                        .join('')
+                        .toUpperCase()}
+                    </span>
+                  </span>
+                  <div className="flex-1 grid grid-cols-3 gap-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() => onChangeTab('applications')}
+                      className="py-1 gc-ig-tap"
+                    >
+                      <p className="font-display text-lg font-bold text-[var(--text)] tabular-nums leading-tight">
+                        {applications.length}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">Applied</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSavedOnly(true);
+                        onChangeTab('jobs');
+                      }}
+                      className="py-1 gc-ig-tap"
+                    >
+                      <p className="font-display text-lg font-bold text-[var(--text)] tabular-nums leading-tight">
+                        {savedJobIds.length}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">Saved</p>
+                    </button>
+                    <div className="py-1">
+                      <p className="font-display text-lg font-bold text-[var(--text)] tabular-nums leading-tight">
+                        {reviews.filter((r) => r.targetId === userId).length > 0
+                          ? (
+                              reviews
+                                .filter((r) => r.targetId === userId)
+                                .reduce((s, r) => s + r.rating, 0) /
+                              reviews.filter((r) => r.targetId === userId).length
+                            ).toFixed(1)
+                          : '—'}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">Rating</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-0.5 text-[13px]">
+                  <p className="font-display font-bold text-[var(--text)] flex items-center gap-1.5">
+                    <span>{activeResume.fullName || userName}</span>
+                    {activeResume.verifiedBadge === 'verified' && (
+                      <BadgeCheck className="w-4 h-4 text-[var(--blue-text)] shrink-0" aria-label={t.verifiedTradesperson} />
+                    )}
+                  </p>
+                  <p className="text-[var(--text)]">{activeResume.headline}</p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {activeResume.primaryTrade} · {activeResume.city}, {activeResume.state} ·{' '}
+                    <span className="font-mono tabular-nums">{activeResume.resumeCode}</span>
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={startEditingResume}
+                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[var(--surface-2)] text-[var(--text)] text-xs font-bold border border-[var(--border)] gc-ig-tap"
+                  >
+                    {t.editResume}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[var(--surface-2)] text-[var(--text)] text-xs font-bold border border-[var(--border)] gc-ig-tap"
+                  >
+                    Print Resume
+                  </button>
+                </div>
+
+                {onSignOut && (
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="w-full min-h-[38px] px-3 py-1.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--bg)] text-[var(--danger)] text-xs font-bold border border-[var(--danger)]/35 gc-ig-tap"
+                  >
+                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                    {t.signOut}
+                  </button>
+                )}
+
+                {/* Story Highlights Quick Actions */}
+                <div className="flex items-start gap-3 overflow-x-auto gc-no-scrollbar pt-1">
+                  {[
+                    { id: 'interview', label: 'Interview AI', Icon: Mic, onClick: () => setProfileAiMode('interview') },
+                    { id: 'resume', label: 'Resume AI', Icon: FileText, onClick: () => setProfileAiMode('resume') },
+                    ...(onOpenSupport
+                      ? [
+                          { id: 'ticket', label: 'Raise Ticket', Icon: Ticket, onClick: () => onOpenSupport('raise') },
+                          { id: 'callback', label: 'Callback', Icon: PhoneCall, onClick: () => onOpenSupport('callbacks') },
+                          { id: 'track', label: 'My Tickets', Icon: ClipboardList, onClick: () => onOpenSupport('tickets') },
+                        ]
+                      : []),
+                  ].map(({ id, label, Icon, onClick }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={onClick}
+                      className="flex flex-col items-center gap-1 shrink-0 w-[64px] gc-ig-tap"
+                    >
+                      <span className="gc-story-ring-muted">
+                        <span className="w-12 h-12 rounded-full bg-[var(--surface)] text-[var(--blue-text)] flex items-center justify-center ring-2 ring-[var(--bg)]">
+                          <Icon className="w-5 h-5" aria-hidden="true" />
+                        </span>
+                      </span>
+                      <span className="text-[10px] font-medium text-[var(--text)] text-center truncate max-w-full">
+                        {label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Display & Theme Settings inside Profile */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                 <div>
                   <h3 className="font-display text-base font-bold text-[var(--text)]">
                     {t.appearanceTitle}
@@ -1124,6 +1883,58 @@ export function CandidateDashboard({
                   </button>
                 </div>
               </div>
+
+              {/* Support, Raise Ticket & Callback Desk inside My Profile */}
+              {onOpenSupport && (
+                <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-base font-bold text-[var(--text)] inline-flex items-center gap-2">
+                        <LifeBuoy className="w-5 h-5 text-[var(--green-text)]" aria-hidden="true" />
+                        Support, Tickets &amp; Callbacks
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+                        Raise a support ticket, track resolution stages, or schedule a language-matched callback.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onOpenSupport('raise')}
+                      className="min-h-[52px] px-4 py-3 rounded-xl bg-[var(--blue-fill)] hover:brightness-110 text-[var(--on-blue)] flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-xs cursor-pointer active:scale-[0.98] transition-all"
+                    >
+                      <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Raise Ticket</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSupport('callbacks')}
+                      className="min-h-[52px] px-4 py-3 rounded-xl bg-[var(--green-fill)] hover:brightness-110 text-[var(--on-green)] flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-xs cursor-pointer active:scale-[0.98] transition-all"
+                    >
+                      <PhoneCall className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Request Callback</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSupport('tickets')}
+                      className="min-h-[52px] px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-2)] text-[var(--text)] flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold cursor-pointer active:scale-[0.98] transition-all"
+                    >
+                      <ClipboardList className="w-4 h-4 text-[var(--blue-text)] shrink-0" aria-hidden="true" />
+                      <span>Track My Tickets</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSupport('chat')}
+                      className="min-h-[52px] px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-2)] text-[var(--text)] flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold cursor-pointer active:scale-[0.98] transition-all"
+                    >
+                      <MessageSquare className="w-4 h-4 text-[var(--green-text)] shrink-0" aria-hidden="true" />
+                      <span>AI Help Chat</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {!editingResume ? (
                 <DigitalResumeCard
@@ -1230,7 +2041,7 @@ export function CandidateDashboard({
                   className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--bg)] text-[var(--text)]"
                 />
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text)] mb-1">{t.cityLabel}</label>
                   <input
@@ -1360,18 +2171,18 @@ export function CandidateDashboard({
                   className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--bg)] text-[var(--text)]"
                 />
               </div>
-              <div className="flex justify-end gap-3">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setEditingResume(false)}
-                  className="px-4 py-2 text-sm border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] rounded-lg"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 text-sm border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] rounded-lg"
                 >
                   {t.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="px-5 py-2 text-sm font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:opacity-90 rounded-lg"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2 text-sm font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:opacity-90 rounded-lg"
                 >
                   {savingEdit ? t.saving : t.saveResume}
                 </button>
@@ -1380,7 +2191,7 @@ export function CandidateDashboard({
           )}
 
           {/* Verification Badge Request Card */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-6 space-y-5">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 sm:p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
                   <div>
                     <h3 className="font-display text-base font-bold text-[var(--text)] inline-flex items-center gap-2">
@@ -1599,7 +2410,7 @@ export function CandidateDashboard({
           />
           <MessagingPanel
             currentUserId={userId}
-            currentUserName={activeResume.fullName}
+            currentUserName={activeResume.fullName || userName || activeResume.maskedName || 'Worker'}
             currentRole="candidate"
             selectedThreadId={selectedThreadId}
             onSelectThread={(threadId) => {
@@ -1665,7 +2476,7 @@ export function CandidateDashboard({
         <RatingReviewModal
           application={reviewingApp}
           reviewerId={userId}
-          reviewerName={activeResume.fullName}
+          reviewerName={activeResume.fullName || userName || activeResume.maskedName || 'Worker'}
           reviewerRole="candidate"
           onClose={() => setReviewingApp(null)}
           onSubmitted={() => setReviewingApp(null)}

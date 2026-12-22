@@ -23,6 +23,10 @@ import { BubbleFlowShowcase } from './BubbleThreadFlow';
 import { GoConnectLogo } from './GoConnectLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeSwitcher } from './ThemeSwitcher';
+import warehouseImg from '../assets/images/india_logistics_warehouse_1796963472216.jpg';
+import electricianImg from '../assets/images/india_industrial_technician_1796963472381.jpg';
+import deliveryFleetImg from '../assets/images/india_delivery_fleet_1796963473666.jpg';
+import workforceFloorImg from '../assets/images/hero_workforce_floor_1796961636461.jpg';
 
 interface LandingPortalProps {
   language: SupportedLanguage;
@@ -65,7 +69,7 @@ export function LandingPortal({
       num: '01',
       title: t.step1Title,
       short: t.step1Short,
-      image: '/src/assets/images/india_logistics_warehouse_1796963472216.jpg',
+      image: warehouseImg,
       alt: 'Indian logistics warehouse supervisor and cargo handlers organizing shipments',
       Icon: FileText,
     },
@@ -73,7 +77,7 @@ export function LandingPortal({
       num: '02',
       title: t.step2Title,
       short: t.step2Short,
-      image: '/src/assets/images/india_industrial_technician_1796963472381.jpg',
+      image: electricianImg,
       alt: 'Indian industrial electrician inspecting a machine control cabinet',
       Icon: BadgeCheck,
     },
@@ -81,7 +85,7 @@ export function LandingPortal({
       num: '03',
       title: t.step3Title,
       short: t.step3Short,
-      image: '/src/assets/images/india_delivery_fleet_1796963473666.jpg',
+      image: deliveryFleetImg,
       alt: 'Indian fleet drivers and dispatch coordinator checking cargo manifests',
       Icon: MessageSquare,
     },
@@ -89,7 +93,7 @@ export function LandingPortal({
       num: '04',
       title: t.step4Title,
       short: t.step4Short,
-      image: '/src/assets/images/hero_workforce_floor_1796961636461.jpg',
+      image: workforceFloorImg,
       alt: 'Indian industrial floor team covered under 30-day replacement guarantee',
       Icon: ShieldCheck,
     },
@@ -98,10 +102,10 @@ export function LandingPortal({
   const currentVisual = processSteps[activeStep];
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col">
+    <div className="min-h-[100dvh] bg-[var(--bg)] text-[var(--text)] flex flex-col overflow-x-clip">
       {/* Clean 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 bg-[var(--bg)]/95 backdrop-blur border-b border-[var(--border)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           <GoConnectLogo size="md" animated reloadOnClick />
 
           <nav
@@ -189,7 +193,7 @@ export function LandingPortal({
               initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-6 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col justify-between gap-6"
+              className="lg:col-span-6 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 shadow-sm flex flex-col justify-between gap-6"
             >
               <div className="space-y-4">
                 <h1 className="font-display text-[clamp(1.9rem,3.2vw,2.75rem)] font-extrabold text-[var(--text)] leading-[1.08] tracking-tight text-balance">
@@ -267,7 +271,7 @@ export function LandingPortal({
               initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-6 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col justify-between gap-5"
+              className="lg:col-span-6 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 shadow-sm flex flex-col justify-between gap-5"
             >
               <div className="flex items-center justify-between gap-4">
                 <h2 className="font-display text-sm font-bold text-[var(--text)]">{t.flowTitle}</h2>
@@ -277,7 +281,7 @@ export function LandingPortal({
               </div>
 
               {/* Animated Visual Stage Canvas */}
-              <div className="relative flex-1 min-h-[280px] rounded-xl overflow-hidden border border-[var(--border)] bg-[#0B1220]">
+              <div className="relative flex-1 min-h-[240px] sm:min-h-[280px] rounded-xl overflow-hidden border border-[var(--border)] bg-[#0B1220]">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeStep}
@@ -291,6 +295,7 @@ export function LandingPortal({
                       <motion.img
                         src={currentVisual.image}
                         alt={currentVisual.alt}
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() => markImageFailed(currentVisual.image)}
                         initial={prefersReducedMotion ? false : { scale: 1.04 }}

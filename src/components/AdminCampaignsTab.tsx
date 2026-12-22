@@ -190,7 +190,7 @@ export function AdminCampaignsTab({
     resumes.forEach((r) => {
       map.set(r.candidateId, {
         uid: r.candidateId,
-        name: r.fullName,
+        name: r.fullName || r.maskedName || r.resumeCode || 'Worker',
         role: 'candidate',
         collarType: r.collarType,
         city: r.city,
@@ -706,7 +706,7 @@ export function AdminCampaignsTab({
         {step === 1 && (
           <div className="p-5 space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="flex-1 min-w-[220px]">
+              <div className="w-full sm:w-auto sm:flex-1 sm:min-w-[220px]">
                 <label className="block text-xs font-semibold text-[var(--text)] mb-1">
                   Load Saved Segment ({segments.length})
                 </label>
@@ -1156,8 +1156,8 @@ export function AdminCampaignsTab({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="gc-table-scroll">
+            <table className="w-full min-w-[600px] text-left text-xs">
               <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Campaign</th>
@@ -1269,9 +1269,9 @@ export function AdminCampaignsTab({
           role="dialog"
           aria-modal="true"
           aria-labelledby="campaign-confirm-title"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-md w-full p-5 space-y-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-md w-full p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3

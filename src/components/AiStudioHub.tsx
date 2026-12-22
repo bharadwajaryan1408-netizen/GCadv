@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { getAuthHeaders } from '../lib/firebase';
 import { getAiHubCopy, SupportedLanguage } from '../lib/i18n';
+import { getApplicationDisplayName, getPublicCandidateName } from '../lib/matchScore';
 import { ActiveWorkspaceRole, DigitalResume, JobApplication, JobPost, ReplacementClaim } from '../types/hiring';
 
 type AiToolSection = 'chat' | 'decisions' | 'translate' | 'embed' | 'docs';
@@ -999,6 +1000,15 @@ export function AiStudioHub({
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const qs = new URLSearchParams({ targetLang });
       if (voiceName) qs.set('voiceName', voiceName);
+      const authHeaders = await getAuthHeaders();
+      const bearer = (authHeaders as Record<string, string>).Authorization || '';
+      const idToken = bearer.replace(/^Bearer\s+/i, '').trim();
+      if (!idToken) {
+        setLiveError('Please sign in to use live translation.');
+        stopLiveTranslation();
+        return;
+      }
+      qs.set('token', idToken);
 
       const ws = new WebSocket(`${proto}//${window.location.host}/ws/live-translate?${qs.toString()}`);
       wsRef.current = ws;
@@ -1123,7 +1133,7 @@ export function AiStudioHub({
             }))
           : resumes.slice(0, 25).map((r) => ({
               id: r.candidateId,
-              title: `${r.fullName} — ${r.primaryTrade}`,
+              title: `${role === 'employer' ? getPublicCandidateName(r) : r.fullName || r.maskedName || r.resumeCode} — ${r.primaryTrade}`,
               summary: `${r.headline}. ${r.experienceYears} yrs exp in ${r.city}, ${r.state}. Expected INR ${r.expectedWage}/${r.wagePeriod}. Shift: ${r.shiftPreference}. Skills: ${r.skills.join(', ')}. ${r.workHistorySummary}`,
             }));
 
@@ -1260,7 +1270,7 @@ export function AiStudioHub({
       {/* ==================================================================== */}
       {section === 'chat' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8 bg-[var(--surface)] border border-[var(--border)] rounded-xl flex flex-col h-[540px] overflow-hidden">
+          <div className="lg:col-span-8 bg-[var(--surface)] border border-[var(--border)] rounded-xl flex flex-col h-[65dvh] min-h-[380px] sm:h-[540px] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Bot className="w-4 h-4 text-[var(--blue-text)]" />
@@ -1570,9 +1580,10 @@ export function AiStudioHub({
                     if (kind === 'app') {
                       const a = applications.find((x) => x.id === id);
                       if (a) {
+                        const safeCand = role === 'employer' ? getApplicationDisplayName(a) : a.candidateName;
                         setDecisionPreset('candidate_screening');
                         setDecisionInput(
-                          `Candidate: ${a.candidateName}\nTrade: ${a.candidateTrade}\nVerified Badge: ${a.candidateVerified ? 'Yes' : 'No'}\nTarget Job: ${a.jobTitle} at ${a.companyName}\nCurrent Status: ${a.status}\nCover Note: ${a.coverNote || 'None provided'}`
+                          `Candidate: ${safeCand}\nTrade: ${a.candidateTrade}\nVerified Badge: ${a.candidateVerified ? 'Yes' : 'No'}\nTarget Job: ${a.jobTitle} at ${a.companyName}\nCurrent Status: ${a.status}\nCover Note: ${a.coverNote || 'None provided'}`
                         );
                       }
                     } else if (kind === 'claim') {
@@ -1597,7 +1608,7 @@ export function AiStudioHub({
                   <option value="">Select a GoConnect record to pre-fill...</option>
                   {applications.slice(0, 10).map((a) => (
                     <option key={`app-${a.id}`} value={`app::${a.id}`}>
-                      Application: {a.candidateName} → {a.jobTitle}
+                      Application: {role === 'employer' ? getApplicationDisplayName(a) : a.candidateName} → {a.jobTitle}
                     </option>
                   ))}
                   {replacements.slice(0, 10).map((r) => (
@@ -1818,7 +1829,7 @@ export function AiStudioHub({
       {/* 3. Live Speech-to-Speech Translation (gemini-4-live-translate)       */}
       {/* ==================================================================== */}
       {section === 'translate' && (
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-6 space-y-5">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 sm:p-6 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
             <div>
               <h3 className="font-display text-base font-bold text-[var(--text)] inline-flex items-center gap-2">
@@ -1861,7 +1872,7 @@ export function AiStudioHub({
               <button
                 type="button"
                 onClick={() => void handleStartLiveTranslation()}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                className={`inline-flex items-center gap-2 px-4 py-2 min-h-[44px] text-xs font-semibold rounded-lg transition-colors ${
                   liveStatus === 'active'
                     ? 'bg-red-700 hover:bg-red-800 text-white'
                     : liveStatus === 'connecting'

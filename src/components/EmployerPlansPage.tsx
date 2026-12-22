@@ -5,12 +5,10 @@ import {
   Briefcase,
   CheckCircle2,
   Coins,
-  HelpCircle,
   PhoneCall,
   RefreshCw,
   ShieldCheck,
   Users,
-  X,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { isEntitlementActive } from '../lib/billingService';
@@ -37,6 +35,7 @@ interface EmployerPlansPageProps {
   onStartCheckout: (item: CheckoutItem) => void;
   onUpdateAutoTopUp: (enabled: boolean, packAmountInr: number) => Promise<void>;
   onGoToBilling: () => void;
+  onGetHelp?: (errorMsg: string, source: string) => void;
 }
 
 export function EmployerPlansPage({
@@ -48,11 +47,11 @@ export function EmployerPlansPage({
   onStartCheckout,
   onUpdateAutoTopUp,
   onGoToBilling,
+  onGetHelp,
 }: EmployerPlansPageProps) {
   const [lang, setLang] = useState<'en' | 'hi'>('en');
   const [modelTab, setModelTab] = useState<'bundle' | 'pay_per_cv' | 'hiring_support'>('bundle');
   const [assuranceByPlan, setAssuranceByPlan] = useState<Record<string, boolean>>({});
-  const [showAssuranceModal, setShowAssuranceModal] = useState(false);
 
   // Full Hiring Support brief form
   const [roleTitle, setRoleTitle] = useState('');
@@ -247,18 +246,10 @@ export function EmployerPlansPage({
             <div className="flex items-center gap-2 text-xs text-[var(--text)]">
               <ShieldCheck className="w-4 h-4 text-[var(--green-text)] shrink-0" aria-hidden="true" />
               <span>
-                <strong>GoConnect Assurance:</strong> Add 30-day free worker replacement to any
-                bundle.
+                <strong>GoConnect Assurance:</strong> Add 30-day ₹0 worker replacement to any
+                bundle if a hired employee leaves within 30 days.
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAssuranceModal(true)}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[var(--green-text)] underline min-h-[36px]"
-            >
-              <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-              {copy.howAssuranceWorks}
-            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -498,9 +489,20 @@ export function EmployerPlansPage({
             </div>
 
             {briefError && (
-              <div className="p-3 bg-[var(--danger-tint)] border border-[var(--danger)]/35 rounded-lg text-xs text-[var(--danger)] flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{briefError}</span>
+              <div className="p-3 bg-[var(--danger-tint)] border border-[var(--danger)]/35 rounded-lg text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{briefError}</span>
+                </div>
+                {onGetHelp && (
+                  <button
+                    type="button"
+                    onClick={() => onGetHelp(briefError, 'Plans & Hiring Brief')}
+                    className="underline font-bold text-[var(--text)] hover:text-[var(--blue-text)] cursor-pointer"
+                  >
+                    Get help
+                  </button>
+                )}
               </div>
             )}
             {briefSuccess && (
@@ -669,7 +671,7 @@ export function EmployerPlansPage({
                     </div>
 
                     {/* 7-Stage Pipeline Tracker */}
-                    <div className="overflow-x-auto pb-1">
+                    <div className="gc-table-scroll pb-1">
                       <div className="flex items-center gap-1.5 min-w-[620px]">
                         {HIRING_PIPELINE_STAGES.map((st, idx) => {
                           const completed = idx <= stageIdx;
@@ -766,55 +768,6 @@ export function EmployerPlansPage({
         </div>
       )}
 
-      {/* How Assurance Works Popup */}
-      {showAssuranceModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="assurance-modal-title"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
-        >
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl max-w-md w-full p-5 space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[var(--green-text)]" aria-hidden="true" />
-                <h3 id="assurance-modal-title" className="font-display text-base font-bold text-[var(--text)]">
-                  How GoConnect Assurance Works
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Close Assurance info"
-                onClick={() => setShowAssuranceModal(false)}
-                className="text-[var(--text-muted)] hover:text-[var(--text)] p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <ol className="space-y-2.5 text-xs text-[var(--text)] list-decimal pl-4">
-              <li>
-                <strong>30-Day Coverage:</strong> If a worker you mark as Hired leaves, fails
-                skill checks, or stops reporting within 30 days, file a claim in one tap.
-              </li>
-              <li>
-                <strong>₹0 Replacement Fee:</strong> GoConnect matches and sends verified standby
-                candidates at zero additional placement cost.
-              </li>
-              <li>
-                <strong>Verified Badge Boost:</strong> Jobs covered by Assurance receive priority
-                visibility to KYC-verified tradespeople.
-              </li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => setShowAssuranceModal(false)}
-              className="w-full py-2.5 min-h-[48px] text-sm font-bold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:brightness-110 rounded-xl"
-            >
-              Got It
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

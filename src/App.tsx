@@ -8,6 +8,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -17,24 +18,29 @@ import {
   BarChart3,
   Bell,
   Briefcase,
-  Building2,
   CalendarClock,
   CheckCheck,
   ClipboardList,
   CreditCard,
   Database,
+  Home,
+  LayoutDashboard,
   LifeBuoy,
   LogOut,
   MapPin,
   Megaphone,
-  MessageSquare,
-  Receipt,
-  RefreshCw,
+  Menu,
+  PlusSquare,
+  Search,
+  Send,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   Users,
   Wrench,
+  X,
 } from 'lucide-react';
 import { AdminDashboard, AdminTab } from './components/AdminDashboard';
 import { BubbleThreadLoader } from './components/BubbleThreadFlow';
@@ -46,6 +52,10 @@ import { LandingPortal } from './components/LandingPortal';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { SlidingTaskBar } from './components/SlidingTaskBar';
+import { SupportExternalRequest, SupportHub } from './components/SupportHub';
+import { ThemeSwitcher } from './components/ThemeSwitcher';
+import { isEntitlementActive } from './lib/billingService';
 import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
@@ -72,9 +82,16 @@ import {
   AdminRole,
   ApplicationStatus,
   AppNotification,
+  DigitalResume,
+  EmployerEntitlement,
   JobApplication,
   MessageThread,
+  PaymentRecord,
+  SupportCallback,
+  TaskBarItem,
+  UnifiedSupportTicket,
   UserAccount,
+  UserPrivateInfo,
   UserRole,
 } from './types/hiring';
 
@@ -113,14 +130,6 @@ function ProfileFilledIcon({ className = 'w-7 h-7' }: { className?: string }) {
   );
 }
 
-function WhatsAppFilledIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
-      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm5.76 14.11c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.76-2.18 1.03-2.48.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.07.91 2.22.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.31.39-.45.52-.15.15-.3.31-.13.61.18.3.79 1.31 1.7 2.12 1.17 1.04 2.16 1.37 2.46 1.52.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.28.1 1.77.84 2.08.99.3.15.5.22.58.35.07.12.07.72-.17 1.4Z" />
-    </svg>
-  );
-}
-
 function getInitialLanguage(): SupportedLanguage {
   try {
     const saved = window.localStorage.getItem('goconnect_lang') as SupportedLanguage | null;
@@ -149,6 +158,54 @@ function writeJsonStorage(key: string, value: unknown): void {
   } catch {
     // Ignore storage issues
   }
+}
+
+const EMPLOYER_TAB_PATHS: Record<EmployerTab, string> = {
+  dashboard: '/employer/dashboard',
+  jobs: '/employer/job-post',
+  candidates: '/employer/candidates',
+  insights: '/employer/insights-analytics',
+  ai: '/employer/ai-tools',
+  billing: '/employer/billing-plans',
+  support: '/employer/help-tickets',
+};
+
+function detectEmployerTabFromUrl(): EmployerTab {
+  try {
+    const pathname = window.location.pathname.toLowerCase();
+    if (pathname.includes('/employer/job-post')) return 'jobs';
+    if (pathname.includes('/employer/candidates')) return 'candidates';
+    if (
+      pathname.includes('/employer/insights-analytics') ||
+      pathname.includes('/employer/hiring-insights') ||
+      pathname.includes('/employer/analytics')
+    ) {
+      return 'insights';
+    }
+    if (pathname.includes('/employer/ai-tools')) return 'ai';
+    if (pathname.includes('/employer/billing-plans')) return 'billing';
+    if (pathname.includes('/employer/help-tickets')) return 'support';
+  } catch {
+    // Ignore malformed URLs
+  }
+  return 'dashboard';
+}
+
+function detectInsightsSubTabFromUrl(): 'insights' | 'analytics' {
+  try {
+    const pathname = window.location.pathname.toLowerCase();
+    if (pathname.includes('/employer/analytics')) return 'analytics';
+  } catch {
+    // Ignore malformed URLs
+  }
+  return 'insights';
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'GC';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function detectRequestedPortalFromUrl(): ActiveWorkspaceRole | null {
@@ -200,7 +257,10 @@ function AppShell() {
 
   const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspaceRole>('candidate');
   const [candidateTab, setCandidateTab] = useState<CandidateTab>('jobs');
-  const [employerTab, setEmployerTab] = useState<EmployerTab>('jobs');
+  const [employerTab, setEmployerTab] = useState<EmployerTab>(() => detectEmployerTabFromUrl());
+  const [employerInsightsSubTab, setEmployerInsightsSubTab] = useState<'insights' | 'analytics'>(() =>
+    detectInsightsSubTabFromUrl()
+  );
   const [adminTab, setAdminTab] = useState<AdminTab>('analytics');
   const [pendingVerificationCount, setPendingVerificationCount] = useState<number>(0);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
@@ -217,6 +277,41 @@ function AppShell() {
   const [markingNotifsRead, setMarkingNotifsRead] = useState(false);
   const notifBellContainerRef = useRef<HTMLDivElement | null>(null);
 
+  // Employer initials avatar menu, settings modal & mobile navigation drawer
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const [showEmployerSettings, setShowEmployerSettings] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const avatarMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Browser Back/Forward page-restore fade transition key
+  const [restoreAnimKey, setRestoreAnimKey] = useState(0);
+
+  // Startup loading screen timers (once per session, >=700ms minimum + 400ms fade-out -> unmount)
+  const [startupMinElapsed, setStartupMinElapsed] = useState(false);
+  const [startupFadingOut, setStartupFadingOut] = useState(false);
+  const [startupDismissed, setStartupDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('goconnect_splash_seen') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  // Global context & scoped summary state for SupportHub + SlidingTaskBar
+  const [lastAppError, setLastAppError] = useState('');
+  const [supportOpenRequest, setSupportOpenRequest] = useState<SupportExternalRequest | null>(null);
+  const [userPhone, setUserPhone] = useState('');
+  const [userEntitlement, setUserEntitlement] = useState<EmployerEntitlement | null>(null);
+  const [employerApps, setEmployerApps] = useState<JobApplication[]>([]);
+  const [employerPayments, setEmployerPayments] = useState<PaymentRecord[]>([]);
+  const [workerResume, setWorkerResume] = useState<DigitalResume | null>(null);
+  const [myUnifiedTickets, setMyUnifiedTickets] = useState<UnifiedSupportTicket[]>([]);
+  const [myCallbacks, setMyCallbacks] = useState<SupportCallback[]>([]);
+  const [adminOpenTicketsCount, setAdminOpenTicketsCount] = useState(0);
+  const [adminOpenReplacementsCount, setAdminOpenReplacementsCount] = useState(0);
+  const [adminOpenCallbacksCount, setAdminOpenCallbacksCount] = useState(0);
+  const [adminFailedPaymentsCount, setAdminFailedPaymentsCount] = useState(0);
+
   const handleLanguageChange = (next: SupportedLanguage) => {
     setLanguage(next);
     try {
@@ -228,9 +323,68 @@ function AppShell() {
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    const onWindowError = (ev: ErrorEvent) => {
+      if (ev.message) setLastAppError(String(ev.message).slice(0, 300));
+    };
+    const onUnhandledRejection = (ev: PromiseRejectionEvent) => {
+      const msg = ev.reason instanceof Error ? ev.reason.message : String(ev.reason || '');
+      if (msg) setLastAppError(msg.slice(0, 300));
+    };
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) {
+        setRestoreAnimKey((k) => k + 1);
+      }
+    };
+    const onPopStateFade = () => {
+      setRestoreAnimKey((k) => k + 1);
+    };
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    window.addEventListener('error', onWindowError);
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('popstate', onPopStateFade);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+      window.removeEventListener('error', onWindowError);
+      window.removeEventListener('unhandledrejection', onUnhandledRejection);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('popstate', onPopStateFade);
+    };
   }, []);
+
+  // Enforce >= 700ms visibility once per session, then 400ms fade-out, then remove loader from DOM
+  useEffect(() => {
+    if (startupDismissed) return undefined;
+    const minTimer = window.setTimeout(() => setStartupMinElapsed(true), 700);
+    return () => window.clearTimeout(minTimer);
+  }, [startupDismissed]);
+
+  useEffect(() => {
+    if (startupDismissed) return;
+    if (startupMinElapsed && authReady && !profileLoading) {
+      try {
+        window.sessionStorage.setItem('goconnect_splash_seen', '1');
+      } catch {
+        // Ignore storage restrictions
+      }
+      setStartupFadingOut(true);
+      const fadeTimer = window.setTimeout(() => setStartupDismissed(true), 400);
+      return () => window.clearTimeout(fadeTimer);
+    }
+    return undefined;
+  }, [startupDismissed, startupMinElapsed, authReady, profileLoading]);
+
+  useEffect(() => {
+    const handleAvatarOutside = (event: MouseEvent) => {
+      if (avatarMenuRef.current && !avatarMenuRef.current.contains(event.target as Node)) {
+        setAvatarMenuOpen(false);
+      }
+    };
+    if (avatarMenuOpen) {
+      document.addEventListener('mousedown', handleAvatarOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleAvatarOutside);
+  }, [avatarMenuOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -246,6 +400,25 @@ function AppShell() {
     }
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [notifPopoverOpen]);
+
+  // Close mobile nav drawer on Escape and lock body scroll while open
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [activeWorkspace, employerTab, adminTab, candidateTab]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -412,36 +585,232 @@ function AppShell() {
     return 'candidate';
   }, [isAdmin, activeWorkspace, userAccount]);
 
-  // Guard URL path/query/hash tampering so workers cannot open employer or admin routes
+  // Guard URL path/query/hash tampering & keep Employer tab routes synchronized
   useEffect(() => {
     if (!authReady || !user || profileLoading) return;
 
-    const enforceUrlAccess = () => {
+    const enforceAndSyncRoutes = () => {
       const urlRequested = detectRequestedPortalFromUrl();
-      if (!urlRequested) return;
+      if (urlRequested) {
+        const allowed =
+          isAdmin ||
+          (urlRequested === 'employer' && userAccount?.role === 'employer');
 
-      const allowed =
-        isAdmin ||
-        (urlRequested === 'employer' && userAccount?.role === 'employer');
-
-      if (!allowed) {
-        try {
-          window.history.replaceState(null, '', '/');
-        } catch {
-          // Ignore history errors
+        if (!allowed) {
+          try {
+            window.history.replaceState(null, '', '/');
+          } catch {
+            // Ignore history errors
+          }
+          setDomainNotice(getWorkerCopy(language).accessDeniedWorker);
+          return;
         }
-        setDomainNotice(getWorkerCopy(language).accessDeniedWorker);
+      }
+
+      if (effectiveWorkspace === 'employer' && window.location.pathname.toLowerCase().includes('/employer')) {
+        setEmployerTab(detectEmployerTabFromUrl());
+        setEmployerInsightsSubTab(detectInsightsSubTabFromUrl());
       }
     };
 
-    enforceUrlAccess();
-    window.addEventListener('popstate', enforceUrlAccess);
-    window.addEventListener('hashchange', enforceUrlAccess);
+    enforceAndSyncRoutes();
+    window.addEventListener('popstate', enforceAndSyncRoutes);
+    window.addEventListener('hashchange', enforceAndSyncRoutes);
     return () => {
-      window.removeEventListener('popstate', enforceUrlAccess);
-      window.removeEventListener('hashchange', enforceUrlAccess);
+      window.removeEventListener('popstate', enforceAndSyncRoutes);
+      window.removeEventListener('hashchange', enforceAndSyncRoutes);
     };
-  }, [authReady, user, profileLoading, isAdmin, userAccount, language]);
+  }, [authReady, user, profileLoading, isAdmin, userAccount, language, effectiveWorkspace]);
+
+  const navigateEmployerTab = useCallback((nextTab: EmployerTab) => {
+    setEmployerTab(nextTab);
+    const targetPath = EMPLOYER_TAB_PATHS[nextTab];
+    try {
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ employerTab: nextTab }, '', targetPath);
+      }
+    } catch {
+      // Ignore history pushState restrictions
+    }
+  }, []);
+
+  const handleEmployerSupportRequest = useCallback(
+    (req: Omit<SupportExternalRequest, 'nonce'>) => {
+      setSupportOpenRequest({ ...req, nonce: Date.now() });
+      navigateEmployerTab('support');
+    },
+    [navigateEmployerTab]
+  );
+
+  useEffect(() => {
+    if (!authReady || !user || profileLoading || showOnboarding) return;
+    if (effectiveWorkspace !== 'employer') return;
+    const expectedPath = EMPLOYER_TAB_PATHS[employerTab];
+    try {
+      if (!window.location.pathname.toLowerCase().startsWith('/employer')) {
+        window.history.replaceState({ employerTab }, '', expectedPath);
+      }
+    } catch {
+      // Ignore history replaceState restrictions
+    }
+  }, [authReady, user, profileLoading, showOnboarding, effectiveWorkspace, employerTab]);
+
+  // Lightweight, quota-efficient live session presence tracker (no polling)
+  const lastPresenceRef = useRef<{
+    at: number;
+    workspace: string;
+    section: string;
+    status: 'online' | 'offline';
+  } | null>(null);
+  const presenceInitializedUidsRef = useRef<Set<string>>(new Set());
+  const currentPresenceSection =
+    effectiveWorkspace === 'admin'
+      ? adminTab
+      : effectiveWorkspace === 'employer'
+        ? employerTab
+        : candidateTab;
+
+  const syncUserPresence = useCallback(
+    async (status: 'online' | 'offline', force = false) => {
+      if (!authReady || !user || !user.emailVerified || profileLoading || showOnboarding) return;
+      if (!userAccount && !isAdmin) return;
+
+      const now = Date.now();
+      const prev = lastPresenceRef.current;
+      const safeSection = (currentPresenceSection || 'jobs').slice(0, 40);
+      const workspaceChanged = !prev || prev.workspace !== effectiveWorkspace;
+      const sectionChanged = !prev || prev.section !== safeSection;
+      const statusChanged = !prev || prev.status !== status;
+
+      if (
+        !force &&
+        status === 'online' &&
+        prev &&
+        !workspaceChanged &&
+        !sectionChanged &&
+        !statusChanged &&
+        now - prev.at < 45_000
+      ) {
+        return;
+      }
+
+      lastPresenceRef.current = {
+        at: now,
+        workspace: effectiveWorkspace,
+        section: safeSection,
+        status,
+      };
+
+      const rawName = (userAccount?.displayName || user.displayName || 'GoConnect User').trim();
+      const safeDisplayName = (rawName.length >= 2 ? rawName : 'GoConnect User').slice(0, 100);
+      const presenceRole: ActiveWorkspaceRole = isAdmin
+        ? 'admin'
+        : userAccount?.role === 'employer'
+          ? 'employer'
+          : 'candidate';
+      const presenceRef = doc(db, 'presence', user.uid);
+
+      const updatePayload = {
+        displayName: safeDisplayName,
+        role: presenceRole,
+        activeWorkspace: effectiveWorkspace,
+        currentSection: safeSection,
+        status,
+        lastActiveAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      const createPayload = {
+        uid: user.uid,
+        ...updatePayload,
+        createdAt: serverTimestamp(),
+      };
+
+      try {
+        if (!presenceInitializedUidsRef.current.has(user.uid)) {
+          const existingSnap = await getDoc(presenceRef);
+          if (!existingSnap.exists()) {
+            await setDoc(presenceRef, createPayload);
+            presenceInitializedUidsRef.current.add(user.uid);
+            return;
+          }
+          presenceInitializedUidsRef.current.add(user.uid);
+        }
+
+        await updateDoc(presenceRef, updatePayload);
+      } catch (err) {
+        const code = (err as { code?: unknown })?.code;
+        if (code === 'not-found' || code === 'permission-denied') {
+          try {
+            await setDoc(presenceRef, createPayload);
+            presenceInitializedUidsRef.current.add(user.uid);
+            return;
+          } catch {
+            // Non-blocking presence write
+          }
+        }
+        lastPresenceRef.current = null;
+      }
+    },
+    [
+      authReady,
+      user,
+      profileLoading,
+      showOnboarding,
+      userAccount,
+      isAdmin,
+      effectiveWorkspace,
+      currentPresenceSection,
+    ]
+  );
+
+  useEffect(() => {
+    if (!authReady || !user || profileLoading || showOnboarding) {
+      lastPresenceRef.current = null;
+      if (!user) {
+        presenceInitializedUidsRef.current.clear();
+      }
+      return;
+    }
+    if (!userAccount && !isAdmin) return;
+
+    void syncUserPresence('online');
+
+    const heartbeatTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncUserPresence('online', true);
+      }
+    }, 240_000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        const prev = lastPresenceRef.current;
+        if (!prev || prev.status === 'offline' || Date.now() - prev.at >= 60_000) {
+          void syncUserPresence('online', true);
+        }
+      }
+    };
+
+    const handlePageShow = (ev: PageTransitionEvent) => {
+      const prev = lastPresenceRef.current;
+      if (ev.persisted || !prev || prev.status === 'offline') {
+        void syncUserPresence('online', true);
+      }
+    };
+
+    const handlePageHide = () => {
+      void syncUserPresence('offline', true);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.clearInterval(heartbeatTimer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [authReady, user, profileLoading, showOnboarding, userAccount, isAdmin, syncUserPresence]);
 
   // Load persisted seen-states for worker badges when user changes
   useEffect(() => {
@@ -503,6 +872,161 @@ function AppShell() {
       unsubApps();
     };
   }, [user, showOnboarding, effectiveWorkspace]);
+
+  // Scoped lightweight listeners for SupportHub & SlidingTaskBar (candidate, employer, and admin)
+  useEffect(() => {
+    if (!user || !user.emailVerified || showOnboarding) {
+      setUserPhone('');
+      setMyUnifiedTickets([]);
+      setMyCallbacks([]);
+      setUserEntitlement(null);
+      setEmployerApps([]);
+      setEmployerPayments([]);
+      setWorkerResume(null);
+      setAdminOpenTicketsCount(0);
+      setAdminOpenReplacementsCount(0);
+      setAdminOpenCallbacksCount(0);
+      setAdminFailedPaymentsCount(0);
+      return;
+    }
+
+    if (effectiveWorkspace === 'admin' && isAdmin) {
+      setUserPhone('');
+      setMyUnifiedTickets([]);
+      setMyCallbacks([]);
+      setUserEntitlement(null);
+      setEmployerApps([]);
+      setEmployerPayments([]);
+      setWorkerResume(null);
+
+      let unifiedOpen = 0;
+      let opsOpen = 0;
+      const syncTicketCount = () => setAdminOpenTicketsCount(unifiedOpen + opsOpen);
+
+      const unsubAdminUnified = onSnapshot(
+        query(collection(db, 'supportTickets'), limit(150)),
+        (snap) => {
+          unifiedOpen = snap.docs.filter((d) => d.data()?.status !== 'resolved').length;
+          syncTicketCount();
+        },
+        () => {}
+      );
+      const unsubAdminOps = onSnapshot(
+        query(collection(db, 'tickets'), limit(150)),
+        (snap) => {
+          opsOpen = snap.docs.filter((d) => d.data()?.status !== 'resolved').length;
+          syncTicketCount();
+        },
+        () => {}
+      );
+      const unsubAdminRepl = onSnapshot(
+        query(collection(db, 'replacements'), where('status', '==', 'open'), limit(50)),
+        (snap) => setAdminOpenReplacementsCount(snap.size),
+        () => {}
+      );
+      const unsubAdminCb = onSnapshot(
+        query(collection(db, 'callbacks'), limit(80)),
+        (snap) => {
+          setAdminOpenCallbacksCount(
+            snap.docs.filter((d) => {
+              const s = d.data()?.status;
+              return s === 'scheduled' || s === 'rescheduled';
+            }).length
+          );
+        },
+        () => {}
+      );
+      const unsubAdminPay = onSnapshot(
+        query(collection(db, 'payments'), where('status', '==', 'failed'), limit(40)),
+        (snap) => setAdminFailedPaymentsCount(snap.size),
+        () => {}
+      );
+
+      return () => {
+        unsubAdminUnified();
+        unsubAdminOps();
+        unsubAdminRepl();
+        unsubAdminCb();
+        unsubAdminPay();
+      };
+    }
+
+    const unsubPriv = onSnapshot(
+      doc(db, 'users', user.uid, 'private', 'info'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as UserPrivateInfo;
+          setUserPhone(data.phone || '');
+        }
+      },
+      () => {}
+    );
+
+    const unsubTickets = onSnapshot(
+      query(collection(db, 'supportTickets'), where('uid', '==', user.uid), limit(30)),
+      (snap) => {
+        setMyUnifiedTickets(
+          snap.docs.map((d) => ({ id: d.id, ...d.data() }) as UnifiedSupportTicket)
+        );
+      },
+      () => {}
+    );
+
+    const unsubCallbacks = onSnapshot(
+      query(collection(db, 'callbacks'), where('uid', '==', user.uid), limit(20)),
+      (snap) => {
+        setMyCallbacks(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SupportCallback));
+      },
+      () => {}
+    );
+
+    let unsubEnt: (() => void) | undefined;
+    let unsubEmpApps: (() => void) | undefined;
+    let unsubEmpPays: (() => void) | undefined;
+    let unsubResume: (() => void) | undefined;
+
+    if (effectiveWorkspace === 'employer') {
+      unsubEnt = onSnapshot(
+        doc(db, 'entitlements', user.uid),
+        (snap) => {
+          setUserEntitlement(snap.exists() ? (snap.data() as EmployerEntitlement) : null);
+        },
+        () => {}
+      );
+      unsubEmpApps = onSnapshot(
+        query(collection(db, 'applications'), where('employerId', '==', user.uid), limit(50)),
+        (snap) => {
+          setEmployerApps(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as JobApplication));
+        },
+        () => {}
+      );
+      unsubEmpPays = onSnapshot(
+        query(collection(db, 'payments'), where('employerId', '==', user.uid), limit(25)),
+        (snap) => {
+          setEmployerPayments(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PaymentRecord));
+        },
+        () => {}
+      );
+    } else if (effectiveWorkspace === 'candidate') {
+      unsubResume = onSnapshot(
+        doc(db, 'resumes', user.uid),
+        (snap) => {
+          setWorkerResume(snap.exists() ? (snap.data() as DigitalResume) : null);
+        },
+        () => {}
+      );
+    }
+
+    return () => {
+      unsubPriv();
+      unsubTickets();
+      unsubCallbacks();
+      unsubEnt?.();
+      unsubEmpApps?.();
+      unsubEmpPays?.();
+      unsubResume?.();
+    };
+  }, [user, showOnboarding, effectiveWorkspace, isAdmin]);
 
   const markThreadSeen = useCallback(
     (threadId: string) => {
@@ -633,14 +1157,24 @@ function AppShell() {
     try {
       await signInWithBasicGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
-      setAuthError(msg);
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Sign-in was cancelled. Please try again.');
+      } else {
+        setAuthError('Unable to sign in right now. Please try again.');
+      }
     } finally {
       setSigningIn(false);
     }
   };
 
   const handleSignOut = async () => {
+    try {
+      await syncUserPresence('offline', true);
+    } catch {
+      // Proceed with sign-out even if offline
+    }
+    lastPresenceRef.current = null;
     await signOutAccount();
     setUserAccount(null);
     setIsAdmin(false);
@@ -650,6 +1184,181 @@ function AppShell() {
     setNotifPopoverOpen(false);
   };
 
+  const taskBarItems: TaskBarItem[] = useMemo(() => {
+    const items: TaskBarItem[] = [];
+    if (effectiveWorkspace === 'employer') {
+      const appliedCount = employerApps.filter((a) => a.status === 'applied').length;
+      if (appliedCount > 0) {
+        items.push({
+          id: 'emp_unreviewed',
+          domain: 'employer',
+          title: `${appliedCount} applicant(s) waiting for review`,
+          description: 'Shortlist or reject new workers before they accept competing shifts.',
+          urgency: appliedCount >= 5 ? 'critical' : 'high',
+          categoryLabel: 'Candidates',
+          ctaLabel: 'Review Applicants',
+          targetTab: 'candidates',
+          badgeText: `${appliedCount} new`,
+        });
+      }
+      const interviewCount = employerApps.filter((a) => a.status === 'interview').length;
+      if (interviewCount > 0) {
+        items.push({
+          id: 'emp_interviews',
+          domain: 'employer',
+          title: `${interviewCount} interview(s) awaiting decision`,
+          description: 'Mark candidates Hired to start their 30-day free replacement cover.',
+          urgency: 'high',
+          categoryLabel: 'Interviews',
+          ctaLabel: 'Open Candidates',
+          targetTab: 'candidates',
+          badgeText: `${interviewCount}`,
+        });
+      }
+      const unlocksLeft = userEntitlement?.cvUnlocksRemaining ?? 0;
+      const walletLeft = userEntitlement?.creditsBalance ?? 0;
+      if (unlocksLeft < 2 && walletLeft < 250) {
+        items.push({
+          id: 'emp_low_credits',
+          domain: 'employer',
+          title: 'Low CV unlock & job credits',
+          description: 'Top up your wallet or activate a bundle to unlock verified phone numbers.',
+          urgency: 'high',
+          categoryLabel: 'Credits',
+          ctaLabel: 'Billing & Plans',
+          targetTab: 'billing',
+          badgeText: `₹${walletLeft}`,
+        });
+      }
+      const failedPay = employerPayments.filter((p) => p.status === 'failed' || p.status === 'pending').length;
+      if (failedPay > 0) {
+        items.push({
+          id: 'emp_pending_pay',
+          domain: 'employer',
+          title: `${failedPay} pending/failed payment(s)`,
+          description: 'Retry checkout or contact Finance desk for GST invoice settlement.',
+          urgency: 'critical',
+          categoryLabel: 'Billing',
+          ctaLabel: 'Open Billing',
+          targetTab: 'billing',
+          badgeText: `${failedPay}`,
+        });
+      }
+
+      const activeCallbacks = myCallbacks.filter(
+        (c) => c.status === 'scheduled' || c.status === 'rescheduled'
+      );
+      if (activeCallbacks.length > 0) {
+        items.push({
+          id: 'cb_employer',
+          domain: 'employer',
+          title: `${activeCallbacks.length} scheduled support callback(s)`,
+          description: `Next slot: ${activeCallbacks[0].slotDate} (${activeCallbacks[0].slotWindow})`,
+          urgency: 'medium',
+          categoryLabel: 'Callback',
+          ctaLabel: 'Manage Callbacks',
+          targetTab: 'support:callbacks',
+        });
+      }
+
+      const openTickets = myUnifiedTickets.filter((t) => t.status !== 'resolved');
+      if (openTickets.length > 0) {
+        items.push({
+          id: 'tkt_employer',
+          domain: 'employer',
+          title: `${openTickets.length} active support ticket(s)`,
+          description: `${openTickets[0].ticketCode}: ${openTickets[0].subject}`,
+          urgency: openTickets[0].status === 'in_progress' ? 'medium' : 'low',
+          categoryLabel: 'Support',
+          ctaLabel: 'Track Ticket',
+          targetTab: 'support:tickets',
+          badgeText: openTickets[0].ticketCode,
+        });
+      }
+    } else if (effectiveWorkspace === 'admin' && isAdmin) {
+      if (adminOpenTicketsCount > 0) {
+        items.push({
+          id: 'adm_open_tickets',
+          domain: 'admin',
+          title: `${adminOpenTicketsCount} unresolved support ticket(s)`,
+          description: 'Review user-raised, AI-escalated, and ops tickets inside Support Desk.',
+          urgency: adminOpenTicketsCount >= 3 ? 'critical' : 'high',
+          categoryLabel: 'Support Desk',
+          ctaLabel: 'Open Support Tab',
+          targetTab: 'support',
+          badgeText: `${adminOpenTicketsCount}`,
+        });
+      }
+      if (pendingVerificationCount > 0) {
+        items.push({
+          id: 'adm_kyc_queue',
+          domain: 'admin',
+          title: `${pendingVerificationCount} pending KYC verification(s)`,
+          description: 'Approve or reject worker ID and employer GST submissions.',
+          urgency: pendingVerificationCount >= 5 ? 'critical' : 'high',
+          categoryLabel: 'Verification',
+          ctaLabel: 'Review Queue',
+          targetTab: 'verifications',
+          badgeText: `${pendingVerificationCount}`,
+        });
+      }
+      if (adminOpenReplacementsCount > 0) {
+        items.push({
+          id: 'adm_replacements',
+          domain: 'admin',
+          title: `${adminOpenReplacementsCount} open 30-day replacement claim(s)`,
+          description: 'Assign replacement coordinators for ₹0 guarantee claims.',
+          urgency: 'high',
+          categoryLabel: 'Replacement',
+          ctaLabel: 'Replacement Desk',
+          targetTab: 'replacements',
+          badgeText: `${adminOpenReplacementsCount}`,
+        });
+      }
+      if (adminOpenCallbacksCount > 0) {
+        items.push({
+          id: 'adm_callbacks',
+          domain: 'admin',
+          title: `${adminOpenCallbacksCount} scheduled user callback(s)`,
+          description: 'Language-matched support specialist calls queued for action.',
+          urgency: 'medium',
+          categoryLabel: 'Callbacks',
+          ctaLabel: 'View Callbacks',
+          targetTab: 'support',
+          badgeText: `${adminOpenCallbacksCount}`,
+        });
+      }
+      if (adminFailedPaymentsCount > 0) {
+        items.push({
+          id: 'adm_failed_pay',
+          domain: 'admin',
+          title: `${adminFailedPaymentsCount} failed payment alert(s)`,
+          description: 'Audit checkout retries, webhook logs, or manual credit adjustments.',
+          urgency: 'medium',
+          categoryLabel: 'Finance',
+          ctaLabel: 'Open Payments',
+          targetTab: 'payments',
+          badgeText: `${adminFailedPaymentsCount}`,
+        });
+      }
+    }
+
+    return items;
+  }, [
+    effectiveWorkspace,
+    isAdmin,
+    employerApps,
+    userEntitlement,
+    employerPayments,
+    myCallbacks,
+    myUnifiedTickets,
+    adminOpenTicketsCount,
+    pendingVerificationCount,
+    adminOpenReplacementsCount,
+    adminOpenCallbacksCount,
+    adminFailedPaymentsCount,
+  ]);
+
   const wt = getWorkerCopy(language);
   const et = getEmployerCopy(language);
 
@@ -657,87 +1366,103 @@ function AppShell() {
     throw fatalAsyncError;
   }
 
+  const startupOverlay = !startupDismissed ? (
+    <div
+      className={`fixed inset-0 z-[70] bg-[var(--bg)] flex items-center justify-center p-6 transition-opacity duration-[400ms] motion-reduce:transition-none ${
+        startupFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
+    >
+      <BubbleThreadLoader
+        logo={<GoConnectLogo size="lg" variant="transparent" />}
+        label="Connecting workforce"
+      />
+    </div>
+  ) : null;
+
   if (!authReady || profileLoading) {
-    return (
-      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center p-6">
-        <div className="flex flex-col items-center text-center gap-4">
-          <BubbleThreadLoader label={wt.connectingWorkspace} />
-          <GoConnectLogo size="lg" animated />
-        </div>
-      </div>
-    );
+    return startupOverlay;
   }
 
   if (user && profileConnectionError) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-center space-y-4 shadow-sm">
-          <GoConnectLogo size="md" />
-          <h2 className="font-display text-lg font-bold text-[var(--text)]">
-            {wt.connectionUnavailable}
-          </h2>
-          <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-            {wt.connectionRetryDesc}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => setProfileReloadNonce((n) => n + 1)}
-              className="px-5 py-2.5 min-h-[48px] text-sm font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:opacity-90 rounded-xl"
-            >
-              {wt.retryConnection}
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="px-4 py-2.5 min-h-[48px] text-sm font-semibold text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface-2)] rounded-xl"
-            >
-              {wt.signOut}
-            </button>
+      <>
+        {startupOverlay}
+        <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-center space-y-4 shadow-sm">
+            <GoConnectLogo size="md" />
+            <h2 className="font-display text-lg font-bold text-[var(--text)]">
+              {wt.connectionUnavailable}
+            </h2>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              {wt.connectionRetryDesc}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setProfileReloadNonce((n) => n + 1)}
+                className="px-5 py-2.5 min-h-[48px] text-sm font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:opacity-90 rounded-xl"
+              >
+                {wt.retryConnection}
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="px-4 py-2.5 min-h-[48px] text-sm font-semibold text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface-2)] rounded-xl"
+              >
+                {wt.signOut}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 
   if (!user) {
     return (
-      <LandingPortal
-        language={language}
-        onChangeLanguage={handleLanguageChange}
-        onSelectDomain={handleSelectDomain}
-        signingIn={signingIn}
-        authError={authError}
-      />
+      <>
+        {startupOverlay}
+        <LandingPortal
+          language={language}
+          onChangeLanguage={handleLanguageChange}
+          onSelectDomain={handleSelectDomain}
+          signingIn={signingIn}
+          authError={authError}
+        />
+      </>
     );
   }
 
   if (showOnboarding || (!userAccount && !isAdmin)) {
     return (
-      <OnboardingWizard
-        user={user}
-        initialRole={onboardingRole}
-        onSignOut={handleSignOut}
-        onComplete={async (createdRole) => {
-          setShowOnboarding(false);
-          setActiveWorkspace(createdRole);
-          const snap = await getDoc(doc(db, 'users', user.uid));
-          if (snap.exists()) {
-            const acct = snap.data() as UserAccount;
-            setUserAccount(acct);
-            syncFromFirestoreProfile(user.uid, acct.themePref, true);
-          }
-          if (createdRole === 'candidate') {
-            setCandidateTab('profile');
-          } else {
-            setEmployerTab('jobs');
-          }
-        }}
-      />
+      <>
+        {startupOverlay}
+        <OnboardingWizard
+          user={user}
+          initialRole={onboardingRole}
+          onSignOut={handleSignOut}
+          onComplete={async (createdRole) => {
+            setShowOnboarding(false);
+            setActiveWorkspace(createdRole);
+            const snap = await getDoc(doc(db, 'users', user.uid));
+            if (snap.exists()) {
+              const acct = snap.data() as UserAccount;
+              setUserAccount(acct);
+              syncFromFirestoreProfile(user.uid, acct.themePref, true);
+            }
+            if (createdRole === 'candidate') {
+              setCandidateTab('profile');
+            } else {
+              navigateEmployerTab('dashboard');
+            }
+          }}
+        />
+      </>
     );
   }
 
   const displayName = userAccount?.displayName || user.displayName || 'Workspace User';
+  const userInitials = getInitials(displayName);
 
   const workerNavItems: {
     id: CandidateTab;
@@ -755,17 +1480,13 @@ function AppShell() {
     label: string;
     Icon: React.ComponentType<{ className?: string }>;
   }[] = [
+    { id: 'dashboard', label: et.navDashboard, Icon: LayoutDashboard },
     { id: 'jobs', label: et.navJobs, Icon: Briefcase },
-    { id: 'talent', label: et.navTalent, Icon: Users },
-    { id: 'pipeline', label: et.navPipeline, Icon: ClipboardList },
-    { id: 'plans', label: et.navPlans, Icon: CreditCard },
-    { id: 'billing', label: et.navBilling, Icon: Receipt },
-    { id: 'replacements', label: et.navReplacements, Icon: RefreshCw },
-    { id: 'company', label: et.navCompany, Icon: Building2 },
-    { id: 'messages', label: et.navMessages, Icon: MessageSquare },
-    { id: 'map', label: et.navMap, Icon: MapPin },
+    { id: 'candidates', label: et.navCandidates, Icon: Users },
+    { id: 'insights', label: et.navInsights, Icon: TrendingUp },
     { id: 'ai', label: et.navAi, Icon: Sparkles },
-    { id: 'workspace', label: et.navWorkspace, Icon: CalendarClock },
+    { id: 'billing', label: et.navBillingPlans, Icon: CreditCard },
+    { id: 'support', label: et.navHelpTickets, Icon: LifeBuoy },
   ];
 
   const adminNav: {
@@ -798,27 +1519,19 @@ function AppShell() {
     effectiveWorkspace === 'candidate'
       ? workerNavItems.find((i) => i.id === candidateTab)?.label ?? wt.navJobs
       : effectiveWorkspace === 'employer'
-        ? employerTab === 'jobs'
-          ? et.subJobs
-          : employerTab === 'talent'
-            ? et.subTalent
-            : employerTab === 'pipeline'
-              ? et.subPipeline
-              : employerTab === 'plans'
-                ? et.subPlans
-                : employerTab === 'billing'
-                  ? et.subBilling
-                  : employerTab === 'replacements'
-                    ? et.subReplacements
-                    : employerTab === 'company'
-                      ? et.subCompany
-                      : employerTab === 'map'
-                        ? et.subMap
-                        : employerTab === 'ai'
-                          ? et.subAi
-                          : employerTab === 'workspace'
-                            ? et.subWorkspace
-                            : et.subMessages
+        ? employerTab === 'dashboard'
+          ? et.subDashboard
+          : employerTab === 'jobs'
+            ? et.subJobs
+            : employerTab === 'candidates'
+              ? et.subCandidates
+              : employerTab === 'insights'
+                ? et.subInsights
+                : employerTab === 'ai'
+                  ? et.subAi
+                  : employerTab === 'billing'
+                    ? et.subBillingPlans
+                    : et.subHelpTickets
         : adminTab === 'analytics'
           ? 'BI Analytics'
           : adminTab === 'database'
@@ -843,13 +1556,14 @@ function AppShell() {
                               ? 'Google Workspace'
                               : 'Reviews Audit';
 
-  const whatsappSupportText = encodeURIComponent(
-    `${wt.whatsappGreetingPrefix} (${displayName}).`
-  );
-  const whatsappSupportHref = `https://wa.me/${WHATSAPP_SUPPORT_NUMBER}?text=${whatsappSupportText}`;
-
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col">
+    <div
+      key={`shell-${restoreAnimKey}`}
+      className={`min-h-[100dvh] bg-[var(--bg)] text-[var(--text)] flex flex-col overflow-x-clip ${
+        restoreAnimKey > 0 ? 'page-restore-fade' : ''
+      }`}
+    >
+      {startupOverlay}
       {mapsQuotaExceeded && (
         <div className="bg-[var(--amber-tint)] border-b border-[var(--amber)] text-[var(--text)] px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -982,24 +1696,24 @@ function AppShell() {
         )}
 
         {/* ================================================================ */}
-        {/* Employer / Admin Sidebar (no Domain Switcher for Employers!)     */}
+        {/* Employer / Admin Desktop Sidebar (mobile uses Drawer + BottomBar)*/}
         {/* ================================================================ */}
         {effectiveWorkspace !== 'candidate' && (
-          <aside className="lg:w-64 bg-[var(--surface)] border-b lg:border-b-0 lg:border-r border-[var(--border)] flex flex-col justify-between shrink-0">
+          <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-[var(--surface)] border-r border-[var(--border)] justify-between shrink-0 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
             <div className="p-5 space-y-5">
-              <div className="flex items-center justify-between lg:block">
+              <div>
                 <GoConnectLogo size="md" animated reloadOnClick />
-                <p className="text-xs text-[var(--text-muted)] mt-1.5 hidden lg:block">{workspaceTitle}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-1.5">{workspaceTitle}</p>
               </div>
 
-              <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
+              <nav className="flex flex-col gap-1" aria-label={effectiveWorkspace === 'admin' ? 'Admin Navigation' : 'Employer Navigation'}>
                 {effectiveWorkspace === 'employer' &&
                   employerNav.map(({ id, label, Icon }) => (
                     <button
                       key={id}
                       type="button"
-                      onClick={() => setEmployerTab(id)}
-                      className={`flex items-center gap-2.5 px-3 py-2 text-sm rounded-xl transition-colors whitespace-nowrap shrink-0 border ${
+                      onClick={() => navigateEmployerTab(id)}
+                      className={`flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-xl transition-colors whitespace-nowrap shrink-0 border ${
                         employerTab === id
                           ? 'bg-[var(--blue-tint)] text-[var(--blue-text)] border-[var(--blue-text)] font-semibold'
                           : 'text-[var(--text-muted)] border-transparent font-medium hover:bg-[var(--surface-2)] hover:text-[var(--text)]'
@@ -1043,39 +1757,195 @@ function AppShell() {
               </nav>
             </div>
 
-            <div className="hidden lg:block p-4 border-t border-[var(--border)] space-y-3">
-              <LanguageSwitcher
-                language={language}
-                onChange={handleLanguageChange}
-                direction="up"
-                align="left"
-                fullWidth
-                ariaLabel={wt.languageLabel}
-              />
+            {effectiveWorkspace === 'admin' && (
+              <div className="p-4 border-t border-[var(--border)] space-y-3">
+                <LanguageSwitcher
+                  language={language}
+                  onChange={handleLanguageChange}
+                  direction="up"
+                  align="left"
+                  fullWidth
+                  ariaLabel={wt.languageLabel}
+                />
 
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--text)] truncate">{displayName}</p>
-                <p className="text-xs text-[var(--text-muted)] truncate">{user.email}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[var(--text)] truncate">{displayName}</p>
+                  <p className="text-xs text-[var(--text-muted)] truncate">{user.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface-2)] rounded-lg"
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  {wt.signOut}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface-2)] rounded-lg"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                {effectiveWorkspace === 'employer' ? et.signOut : wt.signOut}
-              </button>
-            </div>
+            )}
           </aside>
         )}
+
+        {/* ================================================================ */}
+        {/* Mobile Slide-Over Navigation Drawer (Employer & Admin)           */}
+        {/* ================================================================ */}
+        <AnimatePresence>
+          {effectiveWorkspace !== 'candidate' && mobileMenuOpen && (
+            <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Navigation menu">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-hidden="true"
+              />
+              <motion.aside
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="relative z-10 w-[82vw] max-w-[300px] h-[100dvh] bg-[var(--surface)] border-r border-[var(--border)] shadow-2xl flex flex-col justify-between overflow-hidden"
+              >
+                <div className="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+                  <div className="min-w-0">
+                    <GoConnectLogo size="sm" animated reloadOnClick />
+                    <p className="text-[11px] font-medium text-[var(--text-muted)] truncate mt-0.5">
+                      {workspaceTitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close navigation menu"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-11 h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center justify-center shrink-0"
+                  >
+                    <X className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+                  {effectiveWorkspace === 'employer' &&
+                    employerNav.map(({ id, label, Icon }) => {
+                      const active = employerTab === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => {
+                            navigateEmployerTab(id);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 text-sm rounded-xl border transition-colors ${
+                            active
+                              ? 'bg-[var(--blue-tint)] text-[var(--blue-text)] border-[var(--blue-text)] font-bold'
+                              : 'text-[var(--text)] border-transparent font-medium hover:bg-[var(--surface-2)]'
+                          }`}
+                        >
+                          <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{label}</span>
+                        </button>
+                      );
+                    })}
+
+                  {effectiveWorkspace === 'admin' &&
+                    isAdmin &&
+                    adminNav.map(({ id, label, Icon }) => {
+                      const active = adminTab === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => {
+                            setAdminTab(id);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`w-full min-h-[48px] flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm rounded-xl border transition-colors ${
+                            active
+                              ? 'bg-[var(--blue-tint)] text-[var(--blue-text)] border-[var(--blue-text)] font-bold'
+                              : 'text-[var(--text)] border-transparent font-medium hover:bg-[var(--surface-2)]'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-3 min-w-0">
+                            <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{label}</span>
+                          </span>
+                          {id === 'verifications' && (
+                            <span
+                              className={`font-mono text-xs font-bold tabular-nums shrink-0 ${
+                                pendingVerificationCount === 0
+                                  ? 'text-[var(--green-text)]'
+                                  : 'text-[var(--amber)]'
+                              }`}
+                            >
+                              {pendingVerificationCount}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                </nav>
+
+                <div className="p-3.5 border-t border-[var(--border)] bg-[var(--surface-2)]/60 space-y-2.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] shrink-0">
+                  <div className="space-y-2">
+                    <ThemeSwitcher language={language} showBilingualLabels />
+                    <LanguageSwitcher
+                      language={language}
+                      onChange={handleLanguageChange}
+                      direction="up"
+                      align="left"
+                      fullWidth
+                      ariaLabel={wt.languageLabel}
+                    />
+                  </div>
+                  <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[var(--text)] truncate">{displayName}</p>
+                      {user.email && (
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">{user.email}</p>
+                      )}
+                    </div>
+                    <PWAInstallButton compact />
+                  </div>
+                  {effectiveWorkspace === 'employer' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setShowEmployerSettings(true);
+                      }}
+                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] rounded-xl"
+                    >
+                      <Settings className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
+                      Settings
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      void handleSignOut();
+                    }}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-bold text-[var(--danger)] bg-[var(--bg)] border border-[var(--danger)]/35 rounded-xl"
+                  >
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                    {wt.signOut}
+                  </button>
+                </div>
+              </motion.aside>
+            </div>
+          )}
+        </AnimatePresence>
 
         {/* ================================================================ */}
         {/* Main Content Area + Sticky Header                                */}
         {/* ================================================================ */}
         <div className="flex-1 flex flex-col min-w-0">
           {effectiveWorkspace === 'candidate' ? (
-            <header className="sticky top-0 z-30 bg-[var(--surface)] border-b border-[var(--border)] px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <header className="sticky top-0 z-30 h-[52px] lg:h-auto bg-[var(--bg)]/95 lg:bg-[var(--surface)] backdrop-blur-md lg:backdrop-blur-none border-b border-[var(--border)]/80 px-3 sm:px-6 lg:py-3.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="lg:hidden shrink-0">
                   <GoConnectLogo size="sm" animated reloadOnClick />
                 </div>
@@ -1093,30 +1963,28 @@ function AppShell() {
                   <span aria-hidden="true">/</span>
                   <span className="font-bold text-[var(--blue-text)] truncate">{currentSubLabel}</span>
                 </div>
-                <span className="lg:hidden font-display text-sm font-bold text-[var(--text)] truncate">
-                  {currentSubLabel}
-                </span>
               </div>
 
-              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <div className="flex items-center gap-0.5 sm:gap-2.5 shrink-0">
                 <LanguageSwitcher
+                  iconOnlyMobile
                   language={language}
                   onChange={handleLanguageChange}
                   ariaLabel={wt.languageLabel}
                 />
 
-                {/* 🔔 Notifications Bell */}
+                {/* Activity / Notifications Bell */}
                 <div ref={notifBellContainerRef} className="relative">
                   <button
                     type="button"
                     onClick={() => setNotifPopoverOpen((prev) => !prev)}
                     aria-label={wt.notificationsTitle}
                     aria-expanded={notifPopoverOpen}
-                    className="relative min-w-[44px] min-h-[44px] px-2.5 inline-flex items-center justify-center bg-[var(--bg)] hover:bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] rounded-xl transition-colors"
+                    className="relative w-10 h-10 sm:min-w-[44px] sm:min-h-[44px] sm:px-2.5 inline-flex items-center justify-center bg-transparent sm:bg-[var(--bg)] hover:bg-[var(--surface-2)] border-0 sm:border sm:border-[var(--border)] text-[var(--text)] rounded-full sm:rounded-xl transition-colors gc-ig-tap"
                   >
-                    <Bell className="w-5 h-5" aria-hidden="true" />
+                    <Bell className="w-[22px] h-[22px] sm:w-5 sm:h-5" strokeWidth={2} aria-hidden="true" />
                     {bellUnreadCount > 0 && (
-                      <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[var(--danger)] text-white text-[11px] font-bold inline-flex items-center justify-center ring-2 ring-[var(--bg)] tabular-nums">
+                      <span className="absolute top-1 right-1 sm:-top-1.5 sm:-right-1.5 min-w-[16px] h-[16px] sm:min-w-[20px] sm:h-5 px-1 rounded-full bg-[var(--danger)] text-white text-[10px] sm:text-[11px] font-bold inline-flex items-center justify-center ring-2 ring-[var(--bg)] tabular-nums">
                         {bellUnreadCount > 99 ? '99+' : bellUnreadCount}
                       </span>
                     )}
@@ -1219,76 +2087,195 @@ function AppShell() {
                   )}
                 </div>
 
-                {/* WhatsApp Support Help button */}
-                <a
-                  href={whatsappSupportHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="WhatsApp Support Help"
-                  className="min-h-[44px] px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-[var(--green-fill)] hover:opacity-90 text-[var(--on-green)] text-xs sm:text-sm font-bold rounded-xl shadow-sm transition-opacity whitespace-nowrap"
+                {/* In-app Support, Raise Ticket & Callback Launcher */}
+                <button
+                  type="button"
+                  onClick={() => setSupportOpenRequest({ tab: 'raise', nonce: Date.now() })}
+                  aria-label="Open Help, Raise Ticket & Callbacks"
+                  className="w-10 h-10 sm:w-auto sm:min-w-[44px] sm:min-h-[44px] sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-transparent sm:bg-[var(--green-fill)] hover:bg-[var(--surface-2)] sm:hover:brightness-110 active:scale-95 text-[var(--text)] sm:text-[var(--on-green)] text-xs sm:text-sm font-bold rounded-full sm:rounded-xl sm:shadow-sm transition-all whitespace-nowrap cursor-pointer shrink-0 gc-ig-tap"
                 >
-                  <WhatsAppFilledIcon className="w-4 h-4 shrink-0" />
-                  <span>{wt.helpLabel}</span>
-                </a>
+                  <LifeBuoy className="w-[22px] h-[22px] sm:w-4 sm:h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span className="hidden sm:inline">{wt.helpLabel} / Ticket</span>
+                </button>
 
                 <button
                   type="button"
                   onClick={handleSignOut}
                   aria-label={wt.signOut}
                   title={wt.signOut}
-                  className="lg:hidden min-h-[44px] px-2.5 inline-flex items-center justify-center text-xs font-bold text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface-2)] rounded-xl whitespace-nowrap shrink-0"
+                  className="hidden md:inline-flex lg:hidden w-10 h-10 items-center justify-center text-xs font-bold text-[var(--text)] bg-transparent hover:bg-[var(--surface-2)] rounded-full whitespace-nowrap shrink-0 gc-ig-tap"
                 >
-                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                  <LogOut className="w-[21px] h-[21px]" strokeWidth={2} aria-hidden="true" />
                 </button>
               </div>
             </header>
           ) : (
-            <header className="bg-[var(--surface)] border-b border-[var(--border)] px-6 py-4 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-xs sm:text-sm text-[var(--text-muted)] min-w-0">
+            <header className="sticky top-0 z-30 h-[52px] lg:h-auto bg-[var(--bg)]/95 lg:bg-[var(--surface)] backdrop-blur-md lg:backdrop-blur-none border-b border-[var(--border)]/80 px-3 sm:px-6 lg:py-4 flex items-center justify-between gap-2 sm:gap-4">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
                 <button
                   type="button"
-                  onClick={() => window.location.reload()}
-                  title="Reload GoConnect"
-                  className="font-semibold text-[var(--text)] hover:text-[var(--blue-text)] active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                  aria-label="Open navigation menu"
+                  aria-expanded={mobileMenuOpen}
+                  onClick={() => setMobileMenuOpen(true)}
+                  className={`${
+                    effectiveWorkspace === 'employer' ? 'hidden md:flex lg:hidden' : 'lg:hidden flex'
+                  } w-10 h-10 rounded-full bg-transparent text-[var(--text)] hover:bg-[var(--surface-2)] items-center justify-center shrink-0 gc-ig-tap`}
                 >
-                  GoConnect
+                  <Menu className="w-[22px] h-[22px]" strokeWidth={2} aria-hidden="true" />
                 </button>
-                <span aria-hidden="true">/</span>
-                <span className="truncate">{workspaceTitle}</span>
-                <span aria-hidden="true">/</span>
-                <span className="font-bold text-[var(--blue-text)] truncate">{currentSubLabel}</span>
+
+                <div className="lg:hidden flex items-center gap-2 min-w-0">
+                  <GoConnectLogo size="sm" animated reloadOnClick />
+                  <span className="hidden sm:inline text-[var(--border)]" aria-hidden="true">·</span>
+                  <span className="hidden sm:inline font-display text-sm font-bold text-[var(--blue-text)] truncate">
+                    {currentSubLabel}
+                  </span>
+                </div>
+
+                <div className="hidden lg:flex items-center gap-2 text-sm text-[var(--text-muted)] min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    title="Reload GoConnect"
+                    className="font-semibold text-[var(--text)] hover:text-[var(--blue-text)] active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                  >
+                    GoConnect
+                  </button>
+                  <span aria-hidden="true">/</span>
+                  <span className="truncate">{workspaceTitle}</span>
+                  <span aria-hidden="true">/</span>
+                  <span className="font-bold text-[var(--blue-text)] truncate">{currentSubLabel}</span>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {effectiveWorkspace === 'admin' && isAdmin && (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] rounded-md whitespace-nowrap">
-                    Role: {ADMIN_ROLE_LABELS[adminRole]}
-                  </span>
-                )}
-                <LanguageSwitcher
-                  compact
-                  language={language}
-                  onChange={handleLanguageChange}
-                  ariaLabel={wt.languageLabel}
-                />
-                <PWAInstallButton compact />
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] rounded-lg whitespace-nowrap shrink-0"
-                >
-                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                  {effectiveWorkspace === 'employer' ? et.signOut : wt.signOut}
-                </button>
-              </div>
+              {effectiveWorkspace === 'employer' ? (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Post a new job"
+                    onClick={() => navigateEmployerTab('jobs')}
+                    className="lg:hidden w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-2)] gc-ig-tap"
+                  >
+                    <PlusSquare className="w-[22px] h-[22px]" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Open support and help"
+                    onClick={() => navigateEmployerTab('support')}
+                    className="lg:hidden w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-2)] gc-ig-tap"
+                  >
+                    <LifeBuoy className="w-[22px] h-[22px]" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <div ref={avatarMenuRef} className="relative shrink-0">
+                    <button
+                      type="button"
+                      aria-label="Account menu"
+                      aria-expanded={avatarMenuOpen}
+                      onClick={() => setAvatarMenuOpen((prev) => !prev)}
+                      className="gc-story-ring gc-ig-tap"
+                    >
+                      <span className="w-8 h-8 lg:w-9 lg:h-9 rounded-full bg-[var(--blue-fill)] text-[var(--on-blue)] font-display text-[11px] font-bold flex items-center justify-center ring-2 ring-[var(--bg)]">
+                        {userInitials}
+                      </span>
+                    </button>
+
+                    {avatarMenuOpen && (
+                      <div className="absolute right-0 top-full mt-2 w-56 bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl z-50 overflow-hidden">
+                        <div className="px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--surface-2)]">
+                          <p className="text-xs font-bold text-[var(--text)] truncate">{displayName}</p>
+                          {user.email && (
+                            <p className="text-[11px] text-[var(--text-muted)] truncate">{user.email}</p>
+                          )}
+                        </div>
+                        <div className="p-1.5 space-y-1">
+                          <div className="md:hidden pb-1 mb-1 border-b border-[var(--border)] space-y-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAvatarMenuOpen(false);
+                                navigateEmployerTab('ai');
+                              }}
+                              className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-left ${
+                                employerTab === 'ai'
+                                  ? 'bg-[var(--blue-tint)] text-[var(--blue-text)] font-semibold'
+                                  : 'text-[var(--text)] hover:bg-[var(--surface-2)]'
+                              }`}
+                            >
+                              <Sparkles className="w-3.5 h-3.5 text-[var(--blue-text)]" aria-hidden="true" />
+                              {et.navAi}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAvatarMenuOpen(false);
+                                navigateEmployerTab('billing');
+                              }}
+                              className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-left ${
+                                employerTab === 'billing'
+                                  ? 'bg-[var(--blue-tint)] text-[var(--blue-text)] font-semibold'
+                                  : 'text-[var(--text)] hover:bg-[var(--surface-2)]'
+                              }`}
+                            >
+                              <CreditCard className="w-3.5 h-3.5 text-[var(--blue-text)]" aria-hidden="true" />
+                              {et.navBillingPlans}
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAvatarMenuOpen(false);
+                              setShowEmployerSettings(true);
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] rounded-lg text-left"
+                          >
+                            <Settings className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                            Settings
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAvatarMenuOpen(false);
+                              void handleSignOut();
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-tint)] rounded-lg text-left"
+                          >
+                            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                            Logout
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                  {effectiveWorkspace === 'admin' && isAdmin && (
+                    <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] rounded-md whitespace-nowrap">
+                      Role: {ADMIN_ROLE_LABELS[adminRole]}
+                    </span>
+                  )}
+                  <LanguageSwitcher
+                    compact
+                    iconOnlyMobile
+                    language={language}
+                    onChange={handleLanguageChange}
+                    ariaLabel={wt.languageLabel}
+                  />
+                  <PWAInstallButton compact />
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    aria-label={wt.signOut}
+                    className="lg:hidden w-10 h-10 inline-flex items-center justify-center text-xs font-medium text-[var(--text)] bg-transparent hover:bg-[var(--surface-2)] rounded-full whitespace-nowrap shrink-0 gc-ig-tap"
+                  >
+                    <LogOut className="w-[21px] h-[21px]" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </header>
           )}
 
-          <main
-            className={`flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto ${
-              effectiveWorkspace === 'candidate' ? 'pb-24 lg:pb-8' : ''
-            }`}
-          >
+          <main className="flex-1 min-w-0 p-3 sm:p-6 max-w-6xl w-full mx-auto pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-8">
             {domainNotice && (
               <div className="mb-5 p-3.5 bg-[var(--amber-tint)] border border-[var(--amber)] rounded-xl text-sm text-[var(--text)] flex items-center justify-between gap-3">
                 <span>{domainNotice}</span>
@@ -1321,6 +2308,8 @@ function AppShell() {
                     onThreadViewed={markThreadSeen}
                     changedApplicationIds={changedApplicationIds}
                     isAdminMode={isAdmin}
+                    onOpenSupport={(tab) => setSupportOpenRequest({ tab, nonce: Date.now() })}
+                    onSignOut={handleSignOut}
                     onCreateResumePrompt={() => {
                       setOnboardingRole('candidate');
                       setShowOnboarding(true);
@@ -1336,8 +2325,13 @@ function AppShell() {
                       userName={displayName}
                       language={language}
                       activeTab={employerTab}
-                      onChangeTab={setEmployerTab}
+                      onChangeTab={navigateEmployerTab}
+                      initialInsightsSubTab={employerInsightsSubTab}
                       isAdminMode={isAdmin}
+                      supportExternalRequest={supportOpenRequest}
+                      onRequestHelp={handleEmployerSupportRequest}
+                      userPhone={userPhone}
+                      lastAppError={lastAppError || authError || ''}
                       onCreateEmployerPrompt={() => {
                         setOnboardingRole('employer');
                         setShowOnboarding(true);
@@ -1360,7 +2354,7 @@ function AppShell() {
             </AnimatePresence>
           </main>
 
-          {effectiveWorkspace !== 'candidate' && (
+          {effectiveWorkspace === 'admin' && (
             <footer className="hidden lg:flex items-center justify-between gap-4 px-6 py-3 bg-[var(--surface)] text-[var(--text-muted)] text-xs border-t border-[var(--border)]">
               <div className="flex items-center gap-3">
                 <GoConnectLogo size="sm" />
@@ -1383,51 +2377,361 @@ function AppShell() {
       </div>
 
       {/* ================================================================== */}
-      {/* Worker Mobile Bottom Navigation Bar (4 items, >=56px, >=28px icon) */}
+      {/* Instagram-Style Worker Mobile Bottom Tab Bar (5 icon slots)        */}
       {/* ================================================================== */}
       {effectiveWorkspace === 'candidate' && (
         <nav
           aria-label="Mobile Employee Navigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--surface)] border-t-2 border-[var(--border)] grid grid-cols-4 shadow-[0_-4px_16px_rgba(11,27,58,0.08)]"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg)]/95 backdrop-blur-md border-t border-[var(--border)]/80 grid grid-cols-5 h-[calc(52px+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]"
         >
-          {workerNavItems.map(({ id, label, Icon }) => {
-            const isActive = candidateTab === id;
-            const showMsgBadge = id === 'messages' && messagesBadgeCount > 0;
-            const showAppDot = id === 'applications' && hasApplicationsStatusDot;
+          {/* 1. Home / Jobs Feed */}
+          <button
+            type="button"
+            aria-label={wt.navJobs}
+            aria-current={candidateTab === 'jobs' ? 'page' : undefined}
+            onClick={() => {
+              setCandidateTab('jobs');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+          >
+            <Home
+              className={`w-[24px] h-[24px] ${
+                candidateTab === 'jobs'
+                  ? 'text-[var(--text)]'
+                  : 'text-[var(--text-muted)]'
+              }`}
+              strokeWidth={candidateTab === 'jobs' ? 2.6 : 1.8}
+              aria-hidden="true"
+            />
+            {candidateTab === 'jobs' && (
+              <span className="w-1 h-1 rounded-full bg-[var(--blue-text)] mt-0.5" aria-hidden="true" />
+            )}
+          </button>
 
+          {/* 2. Search Jobs */}
+          <button
+            type="button"
+            aria-label="Search jobs"
+            onClick={() => {
+              setCandidateTab('jobs');
+              window.setTimeout(() => {
+                const el = document.getElementById('gc-job-search-input');
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  el.focus();
+                }
+              }, 120);
+            }}
+            className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+          >
+            <Search
+              className="w-[24px] h-[24px] text-[var(--text-muted)]"
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
+          </button>
+
+          {/* 3. Applications */}
+          <button
+            type="button"
+            aria-label={wt.navApplications}
+            aria-current={candidateTab === 'applications' ? 'page' : undefined}
+            onClick={() => setCandidateTab('applications')}
+            className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+          >
+            <span className="relative inline-flex items-center justify-center">
+              <ClipboardList
+                className={`w-[24px] h-[24px] ${
+                  candidateTab === 'applications'
+                    ? 'text-[var(--text)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+                strokeWidth={candidateTab === 'applications' ? 2.5 : 1.8}
+                aria-hidden="true"
+              />
+              {hasApplicationsStatusDot && (
+                <span
+                  className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-[var(--danger)] ring-2 ring-[var(--bg)]"
+                  aria-label={wt.statusChangedPrefix}
+                />
+              )}
+            </span>
+            {candidateTab === 'applications' && (
+              <span className="w-1 h-1 rounded-full bg-[var(--blue-text)] mt-0.5" aria-hidden="true" />
+            )}
+          </button>
+
+          {/* 4. Direct Messages */}
+          <button
+            type="button"
+            aria-label={wt.navMessages}
+            aria-current={candidateTab === 'messages' ? 'page' : undefined}
+            onClick={() => setCandidateTab('messages')}
+            className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+          >
+            <span className="relative inline-flex items-center justify-center">
+              <Send
+                className={`w-[23px] h-[23px] ${
+                  candidateTab === 'messages'
+                    ? 'text-[var(--text)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+                strokeWidth={candidateTab === 'messages' ? 2.5 : 1.8}
+                aria-hidden="true"
+              />
+              {messagesBadgeCount > 0 && (
+                <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--danger)] text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-[var(--bg)] tabular-nums">
+                  {messagesBadgeCount > 99 ? '99+' : messagesBadgeCount}
+                </span>
+              )}
+            </span>
+            {candidateTab === 'messages' && (
+              <span className="w-1 h-1 rounded-full bg-[var(--blue-text)] mt-0.5" aria-hidden="true" />
+            )}
+          </button>
+
+          {/* 5. Profile Avatar Tab */}
+          <button
+            type="button"
+            aria-label={wt.navProfile}
+            aria-current={candidateTab === 'profile' ? 'page' : undefined}
+            onClick={() => setCandidateTab('profile')}
+            className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+          >
+            <span
+              className={`rounded-full p-[2px] ${
+                candidateTab === 'profile'
+                  ? 'bg-[var(--text)]'
+                  : 'bg-transparent'
+              }`}
+            >
+              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--blue-fill)] to-[var(--green-fill)] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[var(--bg)]">
+                {userInitials}
+              </span>
+            </span>
+          </button>
+        </nav>
+      )}
+
+      {/* ================================================================== */}
+      {/* Instagram-Style Employer Mobile Bottom Tab Bar (5 icon slots)      */}
+      {/* ================================================================== */}
+      {effectiveWorkspace === 'employer' && (
+        <nav
+          aria-label="Mobile Employer Navigation"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg)]/95 backdrop-blur-md border-t border-[var(--border)]/80 grid grid-cols-5 h-[calc(52px+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]"
+        >
+          {(
+            [
+              { id: 'dashboard', label: et.navDashboard, Icon: Home },
+              { id: 'jobs', label: et.navJobs, Icon: PlusSquare },
+              { id: 'candidates', label: et.navCandidates, Icon: Users },
+              { id: 'insights', label: et.navInsights, Icon: TrendingUp },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const isActive = employerTab === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setCandidateTab(id)}
+                aria-label={label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-h-[64px] py-2 px-1 flex flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive
-                    ? 'bg-[var(--blue-fill)] text-[var(--on-blue)]'
-                    : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-2)]'
-                }`}
+                onClick={() => navigateEmployerTab(id)}
+                className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
               >
-                <span className="relative inline-flex items-center justify-center">
-                  <Icon className="w-7 h-7" />
-                  {showMsgBadge && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--danger)] text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-[var(--bg)] tabular-nums">
-                      {messagesBadgeCount > 99 ? '99+' : messagesBadgeCount}
-                    </span>
-                  )}
-                  {showAppDot && (
-                    <span
-                      className="absolute -top-0.5 -right-1 w-3 h-3 rounded-full bg-[var(--danger)] ring-2 ring-[var(--bg)]"
-                      aria-label={wt.statusChangedPrefix}
-                    />
-                  )}
-                </span>
-                <span className="text-[11px] font-bold leading-tight text-center truncate max-w-full">
-                  {label}
-                </span>
+                <Icon
+                  className={`w-[24px] h-[24px] ${
+                    isActive ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
+                  }`}
+                  strokeWidth={isActive ? 2.6 : 1.8}
+                  aria-hidden="true"
+                />
+                {isActive && (
+                  <span className="w-1 h-1 rounded-full bg-[var(--blue-text)] mt-0.5" aria-hidden="true" />
+                )}
               </button>
             );
           })}
+          <button
+            type="button"
+            aria-label="Open more navigation options"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+          >
+            <span
+              className={`rounded-full p-[2px] ${
+                ['ai', 'billing', 'support'].includes(employerTab)
+                  ? 'bg-[var(--text)]'
+                  : 'bg-transparent'
+              }`}
+            >
+              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--blue-fill)] to-[var(--green-fill)] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[var(--bg)]">
+                {userInitials}
+              </span>
+            </span>
+          </button>
         </nav>
+      )}
+
+      {/* ================================================================== */}
+      {/* Instagram-Style Admin Mobile Bottom Tab Bar (5 icon slots)         */}
+      {/* ================================================================== */}
+      {effectiveWorkspace === 'admin' && isAdmin && (
+        <nav
+          aria-label="Mobile Admin Navigation"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg)]/95 backdrop-blur-md border-t border-[var(--border)]/80 grid grid-cols-5 h-[calc(52px+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]"
+        >
+          {(
+            [
+              { id: 'analytics', label: 'BI Analytics', Icon: BarChart3 },
+              { id: 'verifications', label: 'Verification Queue', Icon: BadgeCheck },
+              { id: 'support', label: 'Support', Icon: LifeBuoy },
+              { id: 'payments', label: 'Payments', Icon: CreditCard },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const isActive = adminTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label={label}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => setAdminTab(id)}
+                className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+              >
+                <span className="relative inline-flex items-center justify-center">
+                  <Icon
+                    className={`w-[24px] h-[24px] ${
+                      isActive ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
+                    }`}
+                    strokeWidth={isActive ? 2.5 : 1.8}
+                    aria-hidden="true"
+                  />
+                  {id === 'verifications' && pendingVerificationCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--amber)] text-white text-[9px] font-bold inline-flex items-center justify-center ring-2 ring-[var(--bg)] tabular-nums">
+                      {pendingVerificationCount > 99 ? '99+' : pendingVerificationCount}
+                    </span>
+                  )}
+                </span>
+                {isActive && (
+                  <span className="w-1 h-1 rounded-full bg-[var(--blue-text)] mt-0.5" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-label="Open all admin sections"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center min-h-[44px] gc-ig-tap"
+          >
+            <span
+              className={`rounded-full p-[2px] ${
+                !['analytics', 'verifications', 'support', 'payments'].includes(adminTab)
+                  ? 'bg-[var(--text)]'
+                  : 'bg-transparent'
+              }`}
+            >
+              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--blue-fill)] to-[var(--green-fill)] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[var(--bg)]">
+                {userInitials}
+              </span>
+            </span>
+          </button>
+        </nav>
+      )}
+      {/* ================================================================== */}
+      {/* Employer Settings Modal (Theme, Language & App Install)            */}
+      {/* ================================================================== */}
+      {effectiveWorkspace === 'employer' && showEmployerSettings && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Employer Settings"
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-5 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <h3 className="font-display text-base font-bold text-[var(--text)]">
+                Workspace Settings
+              </h3>
+              <button
+                type="button"
+                aria-label="Close Settings"
+                onClick={() => setShowEmployerSettings(false)}
+                className="text-[var(--text-muted)] hover:text-[var(--text)] p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--text)]">Appearance Theme</p>
+                <ThemeSwitcher language={language} showBilingualLabels />
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--text)]">{wt.languageLabel}</p>
+                <LanguageSwitcher
+                  language={language}
+                  onChange={handleLanguageChange}
+                  fullWidth
+                  ariaLabel={wt.languageLabel}
+                />
+              </div>
+
+              <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between">
+                <span className="text-xs text-[var(--text-muted)]">Install desktop/mobile app</span>
+                <PWAInstallButton compact />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* Unified Floating Help / AI Support Hub (Employee Portal ONLY)      */}
+      {/* ================================================================== */}
+      {effectiveWorkspace === 'candidate' && (
+        <SupportHub
+          userId={user.uid}
+          userEmail={user.email}
+          userName={displayName}
+          isPayingEmployer={false}
+          context={{
+            currentPage: currentSubLabel,
+            role: effectiveWorkspace,
+            domain: 'candidate',
+            plan: workerResume?.verifiedBadge === 'verified' ? 'Verified Worker' : 'Worker Account',
+            lastError: lastAppError || authError || '',
+            userPhone,
+          }}
+          externalOpenRequest={supportOpenRequest}
+        />
+      )}
+
+      {/* ================================================================== */}
+      {/* Bottom-Right Sliding Task Bar (Employer & Admin ONLY)              */}
+      {/* ================================================================== */}
+      {(effectiveWorkspace === 'employer' || effectiveWorkspace === 'admin') && (
+        <SlidingTaskBar
+          domain={effectiveWorkspace}
+          currentTab={effectiveWorkspace === 'employer' ? employerTab : adminTab}
+          tasks={taskBarItems}
+          onNavigateTab={(target) => {
+            if (effectiveWorkspace === 'employer') {
+              navigateEmployerTab(target as EmployerTab);
+            } else {
+              setAdminTab(target as AdminTab);
+            }
+          }}
+          onOpenSupport={
+            effectiveWorkspace === 'employer'
+              ? (tab) => handleEmployerSupportRequest({ tab })
+              : undefined
+          }
+        />
       )}
     </div>
   );

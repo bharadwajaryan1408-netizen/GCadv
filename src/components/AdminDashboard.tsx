@@ -7,6 +7,7 @@ import {
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -14,6 +15,7 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  Activity,
   AlertTriangle,
   BadgeCheck,
   Building2,
@@ -25,6 +27,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Star,
   Trash2,
   UserPlus,
@@ -46,6 +49,11 @@ import {
   logAdminAudit,
 } from '../lib/adminOps';
 import {
+  DEFAULT_MATCH_WEIGHTS,
+  maskName,
+  sanitizeMatchWeights,
+} from '../lib/matchScore';
+import {
   AdminRecord,
   AdminRole,
   AudienceSegment,
@@ -60,15 +68,24 @@ import {
   HiringBrief,
   JobApplication,
   JobPost,
+  KbArticle,
+  MatchDebugRecord,
+  MatchWeightsConfig,
   PaymentRecord,
   RefundRequest,
   ReplacementClaim,
   ReplacementStatus,
   SubscriptionPlan,
+  SupportCallback,
+  SupportChatMessage,
+  SupportChatSession,
+  SupportFeedbackRecord,
   SupportTicket,
   TicketMessage,
   TrustReview,
+  UnifiedSupportTicket,
   UserAccount,
+  UserPresence,
   VerificationRequest,
   WagePeriod,
 } from '../types/hiring';
@@ -101,12 +118,14 @@ export type AdminTab =
   | 'workspace';
 
 type DatabaseEntityView =
+  | 'active_users'
   | 'employees'
   | 'employers'
   | 'jobs'
   | 'applications'
   | 'users'
-  | 'admins';
+  | 'admins'
+  | 'match_scoring';
 
 interface AdminDashboardProps {
   activeTab: AdminTab;
@@ -160,6 +179,12 @@ export function AdminDashboard({
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [ticketMessages, setTicketMessages] = useState<TicketMessage[]>([]);
+  const [unifiedTickets, setUnifiedTickets] = useState<UnifiedSupportTicket[]>([]);
+  const [chatSessions, setChatSessions] = useState<SupportChatSession[]>([]);
+  const [chatMessages, setChatMessages] = useState<SupportChatMessage[]>([]);
+  const [callbacks, setCallbacks] = useState<SupportCallback[]>([]);
+  const [supportFeedbacks, setSupportFeedbacks] = useState<SupportFeedbackRecord[]>([]);
+  const [kbArticles, setKbArticles] = useState<KbArticle[]>([]);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [coupons, setCoupons] = useState<CouponCode[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -170,6 +195,10 @@ export function AdminDashboard({
   const [segments, setSegments] = useState<AudienceSegment[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [presenceRecords, setPresenceRecords] = useState<UserPresence[]>([]);
+  const [presenceRoleFilter, setPresenceRoleFilter] = useState<'all' | 'candidate' | 'employer' | 'admin'>('all');
+  const [presenceWindowFilter, setPresenceWindowFilter] = useState<'live' | 'today' | 'all'>('live');
+  const [presenceNowMs, setPresenceNowMs] = useState<number>(() => Date.now());
 
   // Operational drafts
   const [remarkDrafts, setRemarkDrafts] = useState<Record<string, string>>({});
@@ -215,6 +244,14 @@ export function AdminDashboard({
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminFeedback, setAdminFeedback] = useState<string | null>(null);
   const [adminError, setAdminError] = useState<string | null>(null);
+
+  // Admin Match Scoring & Debug Inspector state
+  const [matchWeightsDraft, setMatchWeightsDraft] = useState<
+    Omit<MatchWeightsConfig, 'id' | 'updatedByUid' | 'updatedAt'>
+  >({ ...DEFAULT_MATCH_WEIGHTS });
+  const [savingMatchWeights, setSavingMatchWeights] = useState(false);
+  const [matchWeightsNotice, setMatchWeightsNotice] = useState<string | null>(null);
+  const [matchDebugRecords, setMatchDebugRecords] = useState<MatchDebugRecord[]>([]);
 
   useEffect(() => {
     const unsubUsers = onSnapshot(
@@ -417,6 +454,101 @@ export function AdminDashboard({
       (error) => handleFirestoreError(error, OperationType.LIST, 'hiringBriefs')
     );
 
+    const unsubPresence = onSnapshot(
+      query(collection(db, 'presence'), orderBy('lastActiveAt', 'desc'), limit(100)),
+      (snap) => {
+        setPresenceRecords(snap.docs.map((d) => ({ uid: d.id, ...d.data() }) as UserPresence));
+        setPresenceNowMs(Date.now());
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'presence')
+    );
+
+    const unsubUnifiedTickets = onSnapshot(
+      query(collection(db, 'supportTickets'), limit(150)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as UnifiedSupportTicket);
+        list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+        setUnifiedTickets(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'supportTickets')
+    );
+
+    const unsubChatSessions = onSnapshot(
+      query(collection(db, 'chatSessions'), limit(150)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SupportChatSession);
+        list.sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+        setChatSessions(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'chatSessions')
+    );
+
+    const unsubChatMessages = onSnapshot(
+      query(collection(db, 'chatMessages'), limit(300)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SupportChatMessage);
+        list.sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0));
+        setChatMessages(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'chatMessages')
+    );
+
+    const unsubCallbacks = onSnapshot(
+      query(collection(db, 'callbacks'), limit(150)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SupportCallback);
+        list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+        setCallbacks(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'callbacks')
+    );
+
+    const unsubSupportFeedback = onSnapshot(
+      query(collection(db, 'feedback'), limit(150)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SupportFeedbackRecord);
+        list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+        setSupportFeedbacks(list);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'feedback')
+    );
+
+    const unsubKbArticles = onSnapshot(
+      query(collection(db, 'kbArticles'), limit(100)),
+      (snap) => {
+        setKbArticles(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as KbArticle));
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'kbArticles')
+    );
+
+    const unsubMatchSettings = onSnapshot(
+      doc(db, 'matchSettings', 'default'),
+      (snap) => {
+        if (snap.exists()) {
+          setMatchWeightsDraft(sanitizeMatchWeights(snap.data() as Partial<MatchWeightsConfig>));
+        }
+      },
+      () => {
+        // Fallback silently to defaults if not initialized yet
+      }
+    );
+
+    const unsubMatchDebug = onSnapshot(
+      query(collection(db, 'matchDebug'), limit(80)),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as MatchDebugRecord);
+        list.sort(
+          (a, b) =>
+            (b.updatedAt?.toMillis?.() ?? b.createdAt?.toMillis?.() ?? 0) -
+            (a.updatedAt?.toMillis?.() ?? a.createdAt?.toMillis?.() ?? 0)
+        );
+        setMatchDebugRecords(list);
+      },
+      () => {
+        setMatchDebugRecords([]);
+      }
+    );
+
     return () => {
       unsubUsers();
       unsubVer();
@@ -439,7 +571,24 @@ export function AdminDashboard({
       unsubLedger();
       unsubRefunds();
       unsubBriefs();
+      unsubPresence();
+      unsubUnifiedTickets();
+      unsubChatSessions();
+      unsubChatMessages();
+      unsubCallbacks();
+      unsubSupportFeedback();
+      unsubKbArticles();
+      unsubMatchSettings();
+      unsubMatchDebug();
     };
+  }, []);
+
+  // Lightweight local UI clock refresh every 30s so relative "Xm ago" labels stay fresh (zero Firestore reads)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setPresenceNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   // =========================================================================
@@ -622,7 +771,7 @@ export function AdminDashboard({
       if (dbVerifiedFilter === 'unverified' && r.verifiedBadge === 'verified') return false;
       if (!q) return true;
       return (
-        r.fullName.toLowerCase().includes(q) ||
+        (r.fullName || r.maskedName || '').toLowerCase().includes(q) ||
         r.resumeCode.toLowerCase().includes(q) ||
         r.primaryTrade.toLowerCase().includes(q) ||
         r.city.toLowerCase().includes(q) ||
@@ -689,9 +838,102 @@ export function AdminDashboard({
     });
   }, [users, dbSearch]);
 
+  const LIVE_WINDOW_MS = 10 * 60 * 1000;
+  const TODAY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+  const presenceMetrics = useMemo(() => {
+    let liveOnlineCount = 0;
+    let liveEmployeesCount = 0;
+    let liveEmployersCount = 0;
+    let liveAdminsCount = 0;
+    let activeTodayCount = 0;
+    const byUid = new Map<string, UserPresence>();
+
+    presenceRecords.forEach((p) => {
+      byUid.set(p.uid, p);
+      const lastMs =
+        p.lastActiveAt?.toMillis?.() ??
+        p.updatedAt?.toMillis?.() ??
+        (p.status === 'online' ? presenceNowMs : 0);
+      const ageMs = Math.max(0, presenceNowMs - lastMs);
+      const isLive = p.status === 'online' && lastMs > 0 && ageMs <= LIVE_WINDOW_MS;
+      const isToday = lastMs > 0 && ageMs <= TODAY_WINDOW_MS;
+      if (isToday) activeTodayCount += 1;
+      if (isLive) {
+        liveOnlineCount += 1;
+        if (p.activeWorkspace === 'candidate') liveEmployeesCount += 1;
+        else if (p.activeWorkspace === 'employer') liveEmployersCount += 1;
+        else liveAdminsCount += 1;
+      }
+    });
+
+    return {
+      liveOnlineCount,
+      liveEmployeesCount,
+      liveEmployersCount,
+      liveAdminsCount,
+      activeTodayCount,
+      byUid,
+    };
+  }, [presenceRecords, presenceNowMs]);
+
+  const filteredPresenceRows = useMemo(() => {
+    const q = dbSearch.trim().toLowerCase();
+    return presenceRecords.filter((p) => {
+      const lastMs =
+        p.lastActiveAt?.toMillis?.() ??
+        p.updatedAt?.toMillis?.() ??
+        (p.status === 'online' ? presenceNowMs : 0);
+      const ageMs = Math.max(0, presenceNowMs - lastMs);
+      const isLive = p.status === 'online' && lastMs > 0 && ageMs <= LIVE_WINDOW_MS;
+      const isToday = lastMs > 0 && ageMs <= TODAY_WINDOW_MS;
+
+      if (presenceWindowFilter === 'live' && !isLive) return false;
+      if (presenceWindowFilter === 'today' && !isToday) return false;
+      if (presenceRoleFilter !== 'all' && p.activeWorkspace !== presenceRoleFilter) return false;
+      if (!q) return true;
+      return (
+        p.displayName.toLowerCase().includes(q) ||
+        p.uid.toLowerCase().includes(q) ||
+        p.role.toLowerCase().includes(q) ||
+        p.activeWorkspace.toLowerCase().includes(q) ||
+        p.currentSection.toLowerCase().includes(q)
+      );
+    });
+  }, [presenceRecords, presenceNowMs, presenceWindowFilter, presenceRoleFilter, dbSearch]);
+
+  const formatRelativePresence = (tsMs: number) => {
+    if (!tsMs) return 'No timestamp';
+    const diffSec = Math.max(0, Math.floor((presenceNowMs - tsMs) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    return `${diffDay}d ago`;
+  };
+
   const handleExportCurrentDataset = () => {
     const dateStamp = new Date().toISOString().slice(0, 10);
-    if (dbView === 'employees') {
+    if (dbView === 'active_users') {
+      downloadCsvFile(
+        `goconnect-active-users-${dateStamp}.csv`,
+        ['User UID', 'Display Name', 'Registered Role', 'Active Workspace', 'Current Section', 'Status', 'Last Active ISO'],
+        filteredPresenceRows.map((p) => {
+          const ms = p.lastActiveAt?.toMillis?.() ?? 0;
+          return [
+            p.uid,
+            p.displayName,
+            p.role,
+            p.activeWorkspace,
+            p.currentSection,
+            p.status,
+            ms ? new Date(ms).toISOString() : '',
+          ];
+        })
+      );
+    } else if (dbView === 'employees') {
       downloadCsvFile(
         `goconnect-employees-${dateStamp}.csv`,
         [
@@ -713,7 +955,7 @@ export function AdminDashboard({
         filteredDbEmployees.map((r) => [
           r.candidateId,
           r.resumeCode,
-          r.fullName,
+          r.fullName || r.maskedName || r.resumeCode,
           r.collarType,
           r.primaryTrade,
           r.experienceYears,
@@ -725,6 +967,19 @@ export function AdminDashboard({
           r.availability,
           r.verifiedBadge,
           r.ratingAvg,
+        ])
+      );
+    } else if (dbView === 'match_scoring') {
+      downloadCsvFile(
+        `goconnect-match-debug-${dateStamp}.csv`,
+        ['Application ID', 'Job ID', 'Candidate ID', 'Match Score', 'Factors Used', 'Breakdown Summary'],
+        matchDebugRecords.map((m) => [
+          m.applicationId,
+          m.jobId,
+          m.candidateId,
+          m.matchScore ?? 'New profile',
+          m.factorsUsed,
+          m.breakdownSummary,
         ])
       );
     } else if (dbView === 'employers') {
@@ -1206,10 +1461,11 @@ export function AdminDashboard({
       if (verIds.size > 0) relatedParts.push(pluralize(verIds.size, 'verification request'));
 
       setPendingDeleteEmployee(null);
+      const targetDisplayName = target.fullName || target.maskedName || target.resumeCode;
       setEmployeeActionFeedback(
         relatedParts.length > 0
-          ? `Deleted ${target.fullName} (${target.resumeCode}) along with ${relatedParts.join(', ')}.`
-          : `Deleted ${target.fullName} (${target.resumeCode}).`
+          ? `Deleted ${targetDisplayName} (${target.resumeCode}) along with ${relatedParts.join(', ')}.`
+          : `Deleted ${targetDisplayName} (${target.resumeCode}).`
       );
     } catch (errCause) {
       let readableError = 'Unable to delete employee record. Please verify administrator permissions.';
@@ -1221,7 +1477,8 @@ export function AdminDashboard({
         }
       }
       setPendingDeleteEmployee(null);
-      setEmployeeActionError(`Failed to delete ${target.fullName} (${target.resumeCode}): ${readableError}`);
+      const targetDisplayName = target.fullName || target.maskedName || target.resumeCode;
+      setEmployeeActionError(`Failed to delete ${targetDisplayName} (${target.resumeCode}): ${readableError}`);
     } finally {
       setDeletingEmployee(false);
     }
@@ -1445,11 +1702,12 @@ export function AdminDashboard({
       await setDoc(doc(db, 'resumes', 'sample_cand_ramesh'), {
         candidateId: 'sample_cand_ramesh',
         resumeCode: 'TG-RES-8842',
-        fullName: 'Ramesh Shinde',
+        maskedName: maskName('Ramesh Shinde'),
         headline: 'Certified Industrial Electrician · HT/LT Panels & VFD Drives',
         collarType: 'blue',
         primaryTrade: 'Industrial Electrician',
         experienceYears: 6,
+        area: 'Bhosari MIDC',
         city: 'Pune',
         state: 'Maharashtra',
         expectedWage: 29000,
@@ -1470,14 +1728,25 @@ export function AdminDashboard({
         updatedAt: serverTimestamp(),
       });
 
+      await setDoc(doc(db, 'users', 'sample_cand_ramesh', 'private', 'info'), {
+        uid: 'sample_cand_ramesh',
+        fullName: 'Ramesh Shinde',
+        email: 'ramesh.shinde@example.com',
+        phone: '+91 98230 11223',
+        whatsapp: '+91 98230 11223',
+        streetAddress: 'Plot 14, Sector 7, Bhosari MIDC, Pune 411026',
+        updatedAt: serverTimestamp(),
+      });
+
       await setDoc(doc(db, 'resumes', 'sample_cand_anita'), {
         candidateId: 'sample_cand_anita',
         resumeCode: 'TG-RES-4109',
-        fullName: 'Anita Deshmukh',
+        maskedName: maskName('Anita Deshmukh'),
         headline: 'Grey Collar QA & Logistics Floor Supervisor · SAP & WMS',
         collarType: 'grey',
         primaryTrade: 'Quality Assurance Inspector',
         experienceYears: 4,
+        area: 'Chinchwad East',
         city: 'Pimpri-Chinchwad',
         state: 'Maharashtra',
         expectedWage: 33500,
@@ -1495,6 +1764,16 @@ export function AdminDashboard({
         ratingAvg: 0,
         reviewCount: 0,
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      await setDoc(doc(db, 'users', 'sample_cand_anita', 'private', 'info'), {
+        uid: 'sample_cand_anita',
+        fullName: 'Anita Deshmukh',
+        email: 'anita.deshmukh@example.com',
+        phone: '+91 98230 44556',
+        whatsapp: '+91 98230 44556',
+        streetAddress: 'Flat 202, Akurdi Rd, Chinchwad East, Pune 411019',
         updatedAt: serverTimestamp(),
       });
 
@@ -1542,48 +1821,70 @@ export function AdminDashboard({
 
   return (
     <div className="space-y-6">
-      {/* Executive Top KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-          <p className="text-xs text-[var(--text-muted)]">Workforce (Verified %)</p>
-          <p className="font-display text-xl font-bold text-[var(--text)] mt-1 tabular-nums">
-            {biMetrics.totalEmployees}{' '}
-            <span
-              className={`text-xs font-semibold ${
-                biMetrics.employeeVerifyPct === null ? 'text-[var(--text-muted)]' : 'text-[var(--green-text)]'
+      {/* Executive Top KPI Strip (BI & Analytics tab only) */}
+      {activeTab === 'analytics' && (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setDbView('active_users');
+              setPresenceWindowFilter('live');
+              onChangeTab('database');
+            }}
+            className="text-left bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--green-text)]/50 rounded-xl p-4 transition-colors"
+          >
+            <p className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[var(--green-fill)] animate-pulse" />
+              Live Active Users
+            </p>
+            <p className="font-display text-xl font-bold text-[var(--green-text)] mt-1 tabular-nums">
+              {presenceMetrics.liveOnlineCount}{' '}
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                ({presenceMetrics.activeTodayCount} today)
+              </span>
+            </p>
+          </button>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
+            <p className="text-xs text-[var(--text-muted)]">Workforce (Verified %)</p>
+            <p className="font-display text-xl font-bold text-[var(--text)] mt-1 tabular-nums">
+              {biMetrics.totalEmployees}{' '}
+              <span
+                className={`text-xs font-semibold ${
+                  biMetrics.employeeVerifyPct === null ? 'text-[var(--text-muted)]' : 'text-[var(--green-text)]'
+                }`}
+              >
+                ({biMetrics.employeeVerifyPct !== null ? `${biMetrics.employeeVerifyPct}% verified` : 'N/A'})
+              </span>
+            </p>
+          </div>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
+            <p className="text-xs text-[var(--text-muted)]">Employers / Open Seats</p>
+            <p className="font-display text-xl font-bold text-[var(--text)] mt-1 tabular-nums">
+              {biMetrics.totalEmployers} / {biMetrics.totalOpenSeats}
+            </p>
+          </div>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
+            <p className="text-xs text-[var(--text-muted)]">Pending Verifications</p>
+            <p
+              className={`font-display text-xl font-bold mt-1 tabular-nums ${
+                pendingVerCount === 0 ? 'text-[var(--green-text)]' : 'text-[var(--amber)]'
               }`}
             >
-              ({biMetrics.employeeVerifyPct !== null ? `${biMetrics.employeeVerifyPct}% verified` : 'N/A'})
-            </span>
-          </p>
+              {pendingVerCount}
+            </p>
+          </div>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
+            <p className="text-xs text-[var(--text-muted)]">Open Replacement Claims</p>
+            <p
+              className={`font-display text-xl font-bold mt-1 tabular-nums ${
+                openRepCount === 0 ? 'text-[var(--green-text)]' : 'text-[var(--blue-text)]'
+              }`}
+            >
+              {openRepCount}
+            </p>
+          </div>
         </div>
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-          <p className="text-xs text-[var(--text-muted)]">Employers / Open Seats</p>
-          <p className="font-display text-xl font-bold text-[var(--text)] mt-1 tabular-nums">
-            {biMetrics.totalEmployers} / {biMetrics.totalOpenSeats}
-          </p>
-        </div>
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-          <p className="text-xs text-[var(--text-muted)]">Pending Verifications</p>
-          <p
-            className={`font-display text-xl font-bold mt-1 tabular-nums ${
-              pendingVerCount === 0 ? 'text-[var(--green-text)]' : 'text-[var(--amber)]'
-            }`}
-          >
-            {pendingVerCount}
-          </p>
-        </div>
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-          <p className="text-xs text-[var(--text-muted)]">Open Replacement Claims</p>
-          <p
-            className={`font-display text-xl font-bold mt-1 tabular-nums ${
-              openRepCount === 0 ? 'text-[var(--green-text)]' : 'text-[var(--blue-text)]'
-            }`}
-          >
-            {openRepCount}
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* Optional Sample Seeding Toolbar when database has few records */}
       {jobs.length < 3 && (
@@ -1627,6 +1928,8 @@ export function AdminDashboard({
           verifications={verifications}
           replacements={replacements}
           reviews={reviews}
+          liveActiveCount={presenceMetrics.liveOnlineCount}
+          activeTodayCount={presenceMetrics.activeTodayCount}
           onNavigateTab={(tab, targetDbView, searchQuery) => {
             if (targetDbView) {
               setDbView(targetDbView);
@@ -1677,12 +1980,14 @@ export function AdminDashboard({
             <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[var(--surface-2)] border border-[var(--border)] rounded-lg">
               {(
                 [
+                  { id: 'active_users', label: `Live Active (${presenceMetrics.liveOnlineCount})` },
                   { id: 'employees', label: `Employees (${resumes.length})` },
                   { id: 'employers', label: `Employers (${employers.length})` },
                   { id: 'jobs', label: `Job Postings (${jobs.length})` },
                   { id: 'applications', label: `Applications (${applications.length})` },
                   { id: 'users', label: `User Accounts (${users.length})` },
                   { id: 'admins', label: `Admin Access (${admins.length + 1})` },
+                  { id: 'match_scoring', label: `Match Scoring (${matchDebugRecords.length})` },
                 ] as const
               ).map((tab) => (
                 <button
@@ -1693,21 +1998,27 @@ export function AdminDashboard({
                     setInspectingResume(null);
                     setInspectingEmployer(null);
                   }}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
                     dbView === tab.id
                       ? 'bg-[var(--bg)] text-[var(--blue-text)] shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
+                  {tab.id === 'active_users' && (
+                    <span className="w-2 h-2 rounded-full bg-[var(--green-fill)] animate-pulse" />
+                  )}
+                  {tab.id === 'match_scoring' && (
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                  )}
                   {tab.label}
                 </button>
               ))}
             </div>
 
             {/* Unified Search & Filters */}
-            {dbView !== 'admins' && (
+            {dbView !== 'admins' && dbView !== 'match_scoring' && (
               <div className="flex flex-wrap items-center gap-3">
-                <div className="relative flex-1 min-w-[220px]">
+                <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[220px]">
                   <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -1717,6 +2028,38 @@ export function AdminDashboard({
                     className="w-full pl-9 pr-3 py-2 text-xs bg-[var(--bg)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] rounded-lg focus:outline-none focus:border-[var(--blue-text)]"
                   />
                 </div>
+
+                {dbView === 'active_users' && (
+                  <>
+                    <select
+                      aria-label="Filter activity window"
+                      value={presenceWindowFilter}
+                      onChange={(e) =>
+                        setPresenceWindowFilter(e.target.value as 'live' | 'today' | 'all')
+                      }
+                      className="px-2.5 py-2 text-xs font-medium border border-[var(--border)] rounded-lg bg-[var(--bg)] text-[var(--text)]"
+                    >
+                      <option value="live">Live Now (Last 10m)</option>
+                      <option value="today">Active Today (24h)</option>
+                      <option value="all">All Recorded Sessions</option>
+                    </select>
+                    <select
+                      aria-label="Filter active workspace role"
+                      value={presenceRoleFilter}
+                      onChange={(e) =>
+                        setPresenceRoleFilter(
+                          e.target.value as 'all' | 'candidate' | 'employer' | 'admin'
+                        )
+                      }
+                      className="px-2.5 py-2 text-xs font-medium border border-[var(--border)] rounded-lg bg-[var(--bg)] text-[var(--text)]"
+                    >
+                      <option value="all">All Portals</option>
+                      <option value="candidate">Employee Portal</option>
+                      <option value="employer">Employer Portal</option>
+                      <option value="admin">Admin Console</option>
+                    </select>
+                  </>
+                )}
 
                 {(dbView === 'employees' || dbView === 'jobs') && (
                   <select
@@ -1731,7 +2074,7 @@ export function AdminDashboard({
                   </select>
                 )}
 
-                {dbView !== 'users' && (
+                {dbView !== 'users' && dbView !== 'active_users' && (
                   <select
                     aria-label="Filter verification state"
                     value={dbVerifiedFilter}
@@ -1868,8 +2211,8 @@ export function AdminDashboard({
           {!inspectingResume && !inspectingEmployer && (
             <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
               {dbView === 'employees' && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="gc-table-scroll">
+                  <table className="w-full min-w-[640px] text-left text-xs">
                     <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Employee / Code</th>
@@ -1898,7 +2241,9 @@ export function AdminDashboard({
                           return (
                             <tr key={r.candidateId} className="hover:bg-[var(--surface-2)]/60">
                               <td className="px-4 py-3">
-                                <p className="font-semibold text-[var(--text)]">{r.fullName}</p>
+                                <p className="font-semibold text-[var(--text)]">
+                                  {r.fullName || r.maskedName || r.resumeCode}
+                                </p>
                                 <p className="font-mono text-[11px] text-[var(--text-muted)]">{r.resumeCode}</p>
                               </td>
                               <td className="px-4 py-3 text-[var(--text)]">
@@ -2035,8 +2380,8 @@ export function AdminDashboard({
               )}
 
               {dbView === 'employers' && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="gc-table-scroll">
+                  <table className="w-full min-w-[640px] text-left text-xs">
                     <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Company</th>
@@ -2114,8 +2459,8 @@ export function AdminDashboard({
               )}
 
               {dbView === 'jobs' && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="gc-table-scroll">
+                  <table className="w-full min-w-[600px] text-left text-xs">
                     <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Job Opening</th>
@@ -2261,8 +2606,8 @@ export function AdminDashboard({
               )}
 
               {dbView === 'applications' && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="gc-table-scroll">
+                  <table className="w-full min-w-[600px] text-left text-xs">
                     <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Candidate</th>
@@ -2299,13 +2644,131 @@ export function AdminDashboard({
                 </div>
               )}
 
+              {dbView === 'active_users' && (
+                <div className="space-y-4 p-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-lg p-3">
+                      <p className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <Activity className="w-3.5 h-3.5 text-[var(--green-text)]" />
+                        Online Now (&le;10m)
+                      </p>
+                      <p className="font-display text-lg font-bold text-[var(--green-text)] mt-0.5 tabular-nums">
+                        {presenceMetrics.liveOnlineCount}
+                      </p>
+                    </div>
+                    <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-lg p-3">
+                      <p className="text-[11px] text-[var(--text-muted)]">Active Today (24h)</p>
+                      <p className="font-display text-lg font-bold text-[var(--text)] mt-0.5 tabular-nums">
+                        {presenceMetrics.activeTodayCount}
+                      </p>
+                    </div>
+                    <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-lg p-3">
+                      <p className="text-[11px] text-[var(--text-muted)]">Employees Online</p>
+                      <p className="font-display text-lg font-bold text-[var(--blue-text)] mt-0.5 tabular-nums">
+                        {presenceMetrics.liveEmployeesCount}
+                      </p>
+                    </div>
+                    <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-lg p-3">
+                      <p className="text-[11px] text-[var(--text-muted)]">Employers Online</p>
+                      <p className="font-display text-lg font-bold text-[var(--amber)] mt-0.5 tabular-nums">
+                        {presenceMetrics.liveEmployersCount}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="gc-table-scroll border border-[var(--border)] rounded-lg">
+                    <table className="w-full min-w-[560px] text-left text-xs">
+                      <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold">Live Status</th>
+                          <th className="px-4 py-3 font-semibold">User</th>
+                          <th className="px-4 py-3 font-semibold">Portal</th>
+                          <th className="px-4 py-3 font-semibold">Active Screen</th>
+                          <th className="px-4 py-3 font-semibold text-right">Last Active</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border)]">
+                        {filteredPresenceRows.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="px-4 py-8 text-center text-[var(--text-muted)]">
+                              No active user sessions match the selected window or filter. Try switching to &ldquo;Active Today (24h)&rdquo; or &ldquo;All Recorded Sessions&rdquo;.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredPresenceRows.map((p) => {
+                            const lastMs =
+                              p.lastActiveAt?.toMillis?.() ??
+                              p.updatedAt?.toMillis?.() ??
+                              (p.status === 'online' ? presenceNowMs : 0);
+                            const ageMs = Math.max(0, presenceNowMs - lastMs);
+                            const isLive = p.status === 'online' && lastMs > 0 && ageMs <= LIVE_WINDOW_MS;
+                            const isRecent = p.status === 'online' && lastMs > 0 && ageMs <= TODAY_WINDOW_MS && !isLive;
+                            const portalLabel =
+                              p.activeWorkspace === 'candidate'
+                                ? 'Employee'
+                                : p.activeWorkspace === 'employer'
+                                  ? 'Employer'
+                                  : 'Admin';
+                            return (
+                              <tr key={p.uid} className="hover:bg-[var(--surface-2)]/60">
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  {isLive ? (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold bg-[var(--green-tint)] text-[var(--green-text)] border border-[var(--green-text)]/35 rounded-md">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--green-fill)] animate-pulse" />
+                                      Live Now
+                                    </span>
+                                  ) : isRecent ? (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold bg-[var(--amber-tint)] text-[var(--amber)] border border-[var(--amber)]/35 rounded-md">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--amber)]" />
+                                      Idle
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)] rounded-md">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)]" />
+                                      Offline
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <p className="font-semibold text-[var(--text)]">{p.displayName}</p>
+                                  <p className="font-mono text-[11px] text-[var(--text-muted)]">{p.uid}</p>
+                                </td>
+                                <td className="px-4 py-3 text-[var(--text)] font-medium">
+                                  {portalLabel}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span className="px-2 py-0.5 text-[11px] font-mono bg-[var(--blue-tint)] text-[var(--blue-text)] rounded-md">
+                                    {p.currentSection}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
+                                  <p className="font-medium text-[var(--text)]">
+                                    {formatRelativePresence(lastMs)}
+                                  </p>
+                                  {lastMs > 0 && (
+                                    <p className="text-[10px] text-[var(--text-muted)]">
+                                      {new Date(lastMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </p>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {dbView === 'users' && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="gc-table-scroll">
+                  <table className="w-full min-w-[640px] text-left text-xs">
                     <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Display Name</th>
                         <th className="px-4 py-3 font-semibold">Role</th>
+                        <th className="px-4 py-3 font-semibold">Live Status</th>
                         <th className="px-4 py-3 font-semibold">User UID</th>
                         <th className="px-4 py-3 font-semibold text-right">Admin Access</th>
                       </tr>
@@ -2313,13 +2776,22 @@ export function AdminDashboard({
                     <tbody className="divide-y divide-[var(--border)]">
                       {filteredDbUsers.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-4 py-8 text-center text-[var(--text-muted)]">
+                          <td colSpan={5} className="px-4 py-8 text-center text-[var(--text-muted)]">
                             No registered user accounts match your search.
                           </td>
                         </tr>
                       ) : (
                         filteredDbUsers.map((u) => {
                           const alreadyAdmin = admins.some((a) => a.uid === u.uid);
+                          const presence = presenceMetrics.byUid.get(u.uid);
+                          const lastMs =
+                            presence?.lastActiveAt?.toMillis?.() ??
+                            presence?.updatedAt?.toMillis?.() ??
+                            (presence?.status === 'online' ? presenceNowMs : 0);
+                          const isLive =
+                            presence?.status === 'online' &&
+                            lastMs > 0 &&
+                            presenceNowMs - lastMs <= LIVE_WINDOW_MS;
                           return (
                             <tr key={u.uid} className="hover:bg-[var(--surface-2)]/60">
                               <td className="px-4 py-3 font-semibold text-[var(--text)]">
@@ -2327,6 +2799,20 @@ export function AdminDashboard({
                               </td>
                               <td className="px-4 py-3 capitalize text-[var(--text-muted)]">
                                 {u.role === 'candidate' ? 'Employee' : 'Employer'}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                {isLive ? (
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--green-text)]">
+                                    <span className="w-2 h-2 rounded-full bg-[var(--green-fill)] animate-pulse" />
+                                    Live ({presence?.currentSection})
+                                  </span>
+                                ) : presence ? (
+                                  <span className="text-[11px] text-[var(--text-muted)]">
+                                    {formatRelativePresence(lastMs)}
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-[var(--text-muted)]">No session</span>
+                                )}
                               </td>
                               <td className="px-4 py-3 font-mono text-[var(--text-muted)]">{u.uid}</td>
                               <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -2457,8 +2943,8 @@ export function AdminDashboard({
                     </div>
                   </form>
 
-                  <div className="border border-[var(--border)] rounded-xl overflow-hidden">
-                    <table className="w-full text-left text-xs">
+                  <div className="border border-[var(--border)] rounded-xl gc-table-scroll">
+                    <table className="w-full min-w-[540px] text-left text-xs">
                       <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
                         <tr>
                           <th className="px-4 py-3 font-semibold">Admin Email</th>
@@ -2519,6 +3005,182 @@ export function AdminDashboard({
                         })}
                       </tbody>
                     </table>
+                  </div>
+                </div>
+              )}
+
+              {dbView === 'match_scoring' && (
+                <div className="p-5 space-y-6">
+                  <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-[var(--text)] inline-flex items-center gap-2">
+                          <SlidersHorizontal className="w-4 h-4 text-[var(--blue-text)]" />
+                          Match Scoring Weights (Server-Computed, Admin-Only)
+                        </h3>
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                          Employers only see a single overall percentage ring. Missing factors are skipped and remaining weights renormalized automatically.
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 text-xs font-mono font-semibold bg-[var(--bg)] border border-[var(--border)] rounded-md text-[var(--text)] tabular-nums">
+                        Total Weight:{' '}
+                        {matchWeightsDraft.skillsTrade +
+                          matchWeightsDraft.location +
+                          matchWeightsDraft.experience +
+                          matchWeightsDraft.salaryFit +
+                          matchWeightsDraft.availabilityShift +
+                          matchWeightsDraft.verification +
+                          matchWeightsDraft.language}
+                      </span>
+                    </div>
+
+                    {matchWeightsNotice && (
+                      <div className="p-3 bg-[var(--green-tint)] border border-[var(--green-text)]/35 rounded-lg text-xs text-[var(--green-text)]">
+                        {matchWeightsNotice}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                      {(
+                        [
+                          { key: 'skillsTrade', label: 'Skills & Trade' },
+                          { key: 'location', label: 'Location' },
+                          { key: 'experience', label: 'Experience' },
+                          { key: 'salaryFit', label: 'Salary Fit' },
+                          { key: 'availabilityShift', label: 'Avail. & Shift' },
+                          { key: 'verification', label: 'Verification' },
+                          { key: 'language', label: 'Language' },
+                        ] as const
+                      ).map((field) => (
+                        <div key={field.key} className="space-y-1">
+                          <label className="block text-[11px] font-semibold text-[var(--text)]">
+                            {field.label}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={matchWeightsDraft[field.key]}
+                            onChange={(e) => {
+                              const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                              setMatchWeightsDraft((prev) => ({ ...prev, [field.key]: val }));
+                            }}
+                            className="w-full px-2.5 py-2 text-xs font-mono border border-[var(--border)] rounded-lg bg-[var(--bg)] text-[var(--text)] tabular-nums"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMatchWeightsDraft({ ...DEFAULT_MATCH_WEIGHTS });
+                          setMatchWeightsNotice(null);
+                        }}
+                        className="px-3.5 py-2 text-xs font-medium text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--surface)] rounded-lg"
+                      >
+                        Reset Defaults (40/20/15/10/5/5/5)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingMatchWeights}
+                        onClick={async () => {
+                          setSavingMatchWeights(true);
+                          setMatchWeightsNotice(null);
+                          try {
+                            const cleaned = sanitizeMatchWeights(matchWeightsDraft);
+                            await setDoc(
+                              doc(db, 'matchSettings', 'default'),
+                              {
+                                id: 'default',
+                                ...cleaned,
+                                updatedByUid: userId || 'admin',
+                                updatedAt: serverTimestamp(),
+                              },
+                              { merge: true }
+                            );
+                            await logAdminAudit(
+                              {
+                                actorUid: userId || 'admin',
+                                actorEmail: userEmail || '',
+                                actorName: userName || 'Platform Admin',
+                                actorRole: adminRole,
+                              },
+                              {
+                                module: 'admins',
+                                action: 'update_match_weights',
+                                targetCollection: 'matchSettings',
+                                targetId: 'default',
+                                summary: `Updated match weights: ${JSON.stringify(cleaned)}`,
+                              }
+                            );
+                            setMatchWeightsNotice('Match scoring weights saved to matchSettings/default.');
+                          } catch (err) {
+                            handleFirestoreError(err, OperationType.WRITE, 'matchSettings/default');
+                          } finally {
+                            setSavingMatchWeights(false);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[var(--on-blue)] bg-[var(--blue-fill)] hover:brightness-110 disabled:opacity-60 rounded-lg"
+                      >
+                        {savingMatchWeights ? 'Saving...' : 'Save Match Weights'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="border border-[var(--border)] rounded-xl overflow-hidden">
+                    <div className="px-4 py-3 bg-[var(--surface-2)] border-b border-[var(--border)] flex items-center justify-between">
+                      <h4 className="font-display text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                        Admin-Only Match Breakdown Audit (`matchDebug`)
+                      </h4>
+                      <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+                        {matchDebugRecords.length} recent logs
+                      </span>
+                    </div>
+                    <div className="gc-table-scroll">
+                      <table className="w-full min-w-[640px] text-left text-xs">
+                        <thead className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[var(--text-muted)]">
+                          <tr>
+                            <th className="px-4 py-2.5 font-semibold">Application / Job</th>
+                            <th className="px-4 py-2.5 font-semibold">Candidate UID</th>
+                            <th className="px-4 py-2.5 font-semibold text-right">Overall</th>
+                            <th className="px-4 py-2.5 font-semibold text-right">Factors</th>
+                            <th className="px-4 py-2.5 font-semibold">Factor Breakdown Summary</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border)]">
+                          {matchDebugRecords.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="px-4 py-8 text-center text-[var(--text-muted)]">
+                                No server match computations logged yet. Submitting an application or opening an employer job populates matchDebug.
+                              </td>
+                            </tr>
+                          ) : (
+                            matchDebugRecords.map((m) => (
+                              <tr key={m.id} className="hover:bg-[var(--surface-2)]/60">
+                                <td className="px-4 py-2.5 font-mono text-[11px] text-[var(--text)]">
+                                  <p>{m.applicationId}</p>
+                                  <p className="text-[var(--text-muted)]">job: {m.jobId}</p>
+                                </td>
+                                <td className="px-4 py-2.5 font-mono text-[11px] text-[var(--text-muted)]">
+                                  {m.candidateId}
+                                </td>
+                                <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums text-[var(--text)]">
+                                  {m.matchScore === null ? 'New profile' : `${m.matchScore}%`}
+                                </td>
+                                <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[var(--text-muted)]">
+                                  {m.factorsUsed}/7
+                                </td>
+                                <td className="px-4 py-2.5 text-[11px] text-[var(--text-muted)] max-w-md">
+                                  {m.breakdownSummary || '—'}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
               )}
@@ -2695,7 +3357,7 @@ export function AdminDashboard({
                           }))
                         }
                         placeholder="Replacement candidate name"
-                        className="px-3 py-1.5 text-xs bg-[var(--bg)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] rounded-lg w-48"
+                        className="px-3 py-1.5 text-xs bg-[var(--bg)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] rounded-lg w-full sm:w-48"
                       />
                       <input
                         type="text"
@@ -2707,7 +3369,7 @@ export function AdminDashboard({
                           }))
                         }
                         placeholder="Admin dispatch notes"
-                        className="px-3 py-1.5 text-xs bg-[var(--bg)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] rounded-lg flex-1 min-w-[180px]"
+                        className="px-3 py-1.5 text-xs bg-[var(--bg)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] rounded-lg w-full sm:w-auto sm:flex-1 sm:min-w-[180px]"
                       />
                       <button
                         type="button"
@@ -2803,7 +3465,7 @@ export function AdminDashboard({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-semibold text-[var(--text)] truncate">
-                        {res.fullName}
+                        {res.fullName || res.maskedName || res.resumeCode}
                       </p>
                       <span className="font-mono text-[11px] text-[var(--text-muted)]">{res.resumeCode}</span>
                     </div>
@@ -2907,6 +3569,12 @@ export function AdminDashboard({
         <AdminSupportTab
           tickets={tickets}
           ticketMessages={ticketMessages}
+          unifiedTickets={unifiedTickets}
+          chatSessions={chatSessions}
+          chatMessages={chatMessages}
+          callbacks={callbacks}
+          supportFeedbacks={supportFeedbacks}
+          kbArticles={kbArticles}
           admins={admins}
           users={users}
           resumes={resumes}
@@ -2964,9 +3632,9 @@ export function AdminDashboard({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-employee-dialog-title"
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-md w-full p-5 space-y-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-md w-full p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-lg bg-[var(--danger-tint)] border border-[var(--danger)]/40 flex items-center justify-center shrink-0">
                 <Trash2 className="w-4 h-4 text-[var(--danger)]" />
@@ -2976,7 +3644,7 @@ export function AdminDashboard({
                   id="delete-employee-dialog-title"
                   className="font-display text-sm font-bold text-[var(--text)]"
                 >
-                  Delete {pendingDeleteEmployee.fullName} ({pendingDeleteEmployee.resumeCode})? This
+                  Delete {pendingDeleteEmployee.fullName || pendingDeleteEmployee.maskedName || pendingDeleteEmployee.resumeCode} ({pendingDeleteEmployee.resumeCode})? This
                   cannot be undone.
                 </h3>
                 <p className="text-xs text-[var(--text-muted)] leading-relaxed">
@@ -3014,9 +3682,9 @@ export function AdminDashboard({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-employer-dialog-title"
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-w-md w-full p-5 space-y-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-xl shadow-lg max-w-md w-full p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-lg bg-[var(--danger-tint)] border border-[var(--danger)]/40 flex items-center justify-center shrink-0">
                 <Trash2 className="w-4 h-4 text-[var(--danger)]" />

@@ -31,8 +31,16 @@
     <script>
       (function () {
         try {
+          var tv = localStorage.getItem('themeV');
           var saved = localStorage.getItem('theme');
-          var pref = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+          if (tv !== '2') {
+            if (saved !== 'dark') {
+              saved = 'light';
+              localStorage.setItem('theme', 'light');
+            }
+            localStorage.setItem('themeV', '2');
+          }
+          var pref = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light';
           var prefersDark =
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var resolved = pref === 'system' ? (prefersDark ? 'dark' : 'light') : pref;

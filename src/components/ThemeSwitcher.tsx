@@ -27,8 +27,8 @@ export function ThemeSwitcher({
   className = '',
 }: ThemeSwitcherProps) {
   const { themePref, setThemePref } = useTheme();
-  const current = THEME_CYCLE.find((item) => item.id === themePref) ?? THEME_CYCLE[2];
-  const nextOpt = THEME_CYCLE.find((item) => item.id === current.next) ?? THEME_CYCLE[0];
+  const current = THEME_CYCLE.find((item) => item.id === themePref) ?? THEME_CYCLE[0];
+  const nextOpt = THEME_CYCLE.find((item) => item.id === current.next) ?? THEME_CYCLE[1];
   const Icon = current.Icon;
   const tc = getThemeCopy(language);
 

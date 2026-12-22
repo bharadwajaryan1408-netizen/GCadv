@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { sanitizeSafeHttpUrl } from '../lib/safeUrl';
 import {
   AlertTriangle,
   ArrowDownUp,
@@ -62,7 +63,7 @@ type AdminDestinationTab =
   | 'ai'
   | 'workspace';
 
-type DbDestinationView = 'employees' | 'employers' | 'jobs' | 'applications' | 'users' | 'admins';
+type DbDestinationView = 'active_users' | 'employees' | 'employers' | 'jobs' | 'applications' | 'users' | 'admins';
 
 interface AdminBiDashboardProps {
   resumes: DigitalResume[];
@@ -72,6 +73,8 @@ interface AdminBiDashboardProps {
   verifications: VerificationRequest[];
   replacements: ReplacementClaim[];
   reviews: TrustReview[];
+  liveActiveCount?: number;
+  activeTodayCount?: number;
   onNavigateTab: (
     tab: AdminDestinationTab,
     dbView?: DbDestinationView,
@@ -211,6 +214,8 @@ export function AdminBiDashboard({
   verifications,
   replacements,
   reviews,
+  liveActiveCount = 0,
+  activeTodayCount = 0,
   onNavigateTab,
   onSeedSampleData,
   seeding = false,
@@ -945,7 +950,7 @@ export function AdminBiDashboard({
           points.push({
             id: `res_${r.candidateId}`,
             kind: 'worker',
-            title: r.fullName,
+            title: r.fullName || r.maskedName || r.resumeCode || 'Worker',
             subtitle: `${r.primaryTrade} · ${r.resumeCode}`,
             city: r.city,
             exp: Number(r.experienceYears || 0),
@@ -1078,7 +1083,7 @@ export function AdminBiDashboard({
       workers: filteredResumes.filter(
         (r) =>
           !q ||
-          r.fullName.toLowerCase().includes(q) ||
+          (r.fullName || r.maskedName || '').toLowerCase().includes(q) ||
           r.primaryTrade.toLowerCase().includes(q) ||
           r.city.toLowerCase().includes(q) ||
           r.resumeCode.toLowerCase().includes(q)
@@ -1128,7 +1133,7 @@ export function AdminBiDashboard({
         ['Resume Code', 'Name', 'Collar', 'Trade', 'City', 'Exp (Yrs)', 'Expected Wage', 'Period', 'Verified', 'Availability'],
         drillRows.workers.map((r) => [
           r.resumeCode,
-          r.fullName,
+          r.fullName || r.maskedName || r.resumeCode || 'Worker',
           r.collarType,
           r.primaryTrade,
           r.city,
@@ -1198,7 +1203,7 @@ export function AdminBiDashboard({
         resumes.map((r) => [
           r.candidateId,
           r.resumeCode,
-          r.fullName,
+          r.fullName || r.maskedName || r.resumeCode || 'Worker',
           r.collarType,
           r.primaryTrade,
           r.experienceYears,
@@ -1485,7 +1490,15 @@ in
           message: fullMessage,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { reply?: string; error?: string } = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as { reply?: string; error?: string };
+        } catch {
+          throw new Error(res.ok ? 'Invalid BI server response.' : `BI analysis failed (HTTP ${res.status}).`);
+        }
+      }
       if (!res.ok) {
         throw new Error(data.error || 'BI analysis failed.');
       }
@@ -1565,6 +1578,16 @@ in
               AI BI Analyst
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('database', 'active_users')}
+            className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[var(--green-text)] bg-[var(--green-tint)] border border-[var(--green-text)]/35 hover:brightness-95 rounded-lg whitespace-nowrap shrink-0 tabular-nums"
+            title={`${activeTodayCount} active in last 24h — click to inspect live users`}
+          >
+            <span className="w-2 h-2 rounded-full bg-[var(--green-fill)] animate-pulse" />
+            {liveActiveCount} Live Now
+          </button>
 
           <button
             type="button"
@@ -1977,12 +2000,12 @@ in
                           onNavigateTab(
                             'database',
                             'employees',
-                            resume.resumeCode || resume.fullName
+                            resume.resumeCode || resume.fullName || resume.maskedName || ''
                           )
                         }
                         className="font-semibold text-[var(--blue-text)] hover:underline whitespace-nowrap"
                       >
-                        Fix {resume.fullName}
+                        Fix {resume.fullName || resume.maskedName || resume.resumeCode}
                       </button>
                     ))}
                     {dataQuality.invalidWageWorkers.length > 3 && (
@@ -2568,7 +2591,7 @@ in
                             const r = pt.sourceResume;
                             setSelectedRecordPreview({
                               kind: 'worker',
-                              title: r.fullName,
+                              title: r.fullName || r.maskedName || r.resumeCode || 'Worker',
                               subtitle: `${r.resumeCode} · ${r.city}, ${r.state}`,
                               details: [
                                 { label: 'Primary Trade', value: r.primaryTrade },
@@ -2642,8 +2665,8 @@ in
                   No city records match the active slicers.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="gc-table-scroll">
+                  <table className="w-full min-w-[560px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                         {(
@@ -2930,9 +2953,9 @@ in
               </button>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="gc-table-scroll">
               {drillTab === 'workers' && (
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[540px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                       <th className="pb-2 font-semibold">Worker</th>
@@ -2947,7 +2970,7 @@ in
                     {drillRows.workers.slice(0, 15).map((r) => (
                       <tr key={r.candidateId} className="hover:bg-[var(--surface-2)]">
                         <td className="py-2 font-semibold text-[var(--text)]">
-                          {r.fullName}{' '}
+                          {r.fullName || r.maskedName || r.resumeCode}{' '}
                           <span className="font-mono text-[11px] font-normal text-[var(--text-muted)]">
                             · {r.resumeCode}
                           </span>
@@ -2989,7 +3012,7 @@ in
               )}
 
               {drillTab === 'jobs' && (
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[540px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                       <th className="pb-2 font-semibold">Role / Company</th>
@@ -3032,7 +3055,7 @@ in
               )}
 
               {drillTab === 'applications' && (
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[540px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                       <th className="pb-2 font-semibold">Candidate</th>
@@ -3074,7 +3097,7 @@ in
               )}
 
               {drillTab === 'claims' && (
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[540px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                       <th className="pb-2 font-semibold">Employer & Role</th>
@@ -3231,25 +3254,33 @@ in
                       ? 'Public Publish-to-Web Embed'
                       : 'Microsoft Organizational Embed'}
                   </span>
-                  <a
-                    href={activePowerBiReport.embedUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[var(--blue-text)] font-semibold hover:underline"
-                  >
-                    Open in Power BI <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                  {sanitizeSafeHttpUrl(activePowerBiReport.embedUrl) && (
+                    <a
+                      href={sanitizeSafeHttpUrl(activePowerBiReport.embedUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[var(--blue-text)] font-semibold hover:underline"
+                    >
+                      Open in Power BI <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
                 </div>
                 <div className="border border-[var(--border)] rounded-xl overflow-hidden bg-[var(--surface-2)]">
-                  <iframe
-                    title={activePowerBiReport.name}
-                    src={activePowerBiReport.embedUrl}
-                    style={{ height: pbiFullscreen ? '82vh' : `${pbiHeight}px` }}
-                    className="w-full border-0"
-                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allowFullScreen
-                  />
+                  {sanitizeSafeHttpUrl(activePowerBiReport.embedUrl) ? (
+                    <iframe
+                      title={activePowerBiReport.name}
+                      src={sanitizeSafeHttpUrl(activePowerBiReport.embedUrl)}
+                      style={{ height: pbiFullscreen ? '82vh' : `${pbiHeight}px` }}
+                      className="w-full border-0"
+                      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <div className="p-6 text-sm text-[var(--text-muted)]">
+                      Invalid report URL. Please provide an https:// Power BI embed link.
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
